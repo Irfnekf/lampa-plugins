@@ -3778,7 +3778,16 @@
         }
         $('.lmx-snav__i').each(function () { this.classList.toggle('on', this.getAttribute('data-a') === on); });
         // головна: афіша на всю ширину й під верхнє меню (без відступу під шапку)
-        try { document.body.classList.toggle('lmx-shome', !!a && a.component === 'main'); } catch (e) {}
+        try { document.body.classList.toggle('lmx-shome', !!a && a.component === 'main'); document.body.classList.remove('lmx-sdown'); } catch (e) {}
+        // нижче афіші ряди мають ставати під верхнє меню, а не під нього: повертаємо відступ, щойно фокус пішов з афіші
+        if (!studioMark.f) {
+            studioMark.f = 1;
+            $(document).on('hover:focus', '.card,.selector', function () {
+                var b = document.body;
+                if (!b.classList.contains('lmx-shome') || !this.closest || this.closest('.head')) return;
+                b.classList.toggle('lmx-sdown', !this.closest('.lmx-hero-line'));
+            });
+        }
     }
     function studioNav() {
         if (!studioOn() || isMobile()) return;
@@ -3975,6 +3984,7 @@
             'html ' + B + '.card--lmxhero:not(#lmx-s){width:100vw !important;margin-left:0 !important;margin-right:0 !important}' +
             'html ' + B + '.card--lmxhero:not(#lmx-s) .card__view{height:64vh !important;border-radius:0 !important}' +
             'html body.lmx-studio.lmx-shome .wrap__content{padding-top:0 !important}' +
+            'html body.lmx-studio.lmx-shome.lmx-sdown .wrap__content{padding-top:4em !important}' +
             B + '.head{background:linear-gradient(180deg,rgba(9,10,13,.92) 0%,rgba(9,10,13,.55) 60%,rgba(9,10,13,0) 100%)}' +
             B + '.card--lmxhero .lmx-hero__text{bottom:3.6em !important}' +
             B + '.card--lmxstudio.focus .card__view{background:#3a3d45 !important;box-shadow:0 0 0 .2em #fff !important}' +
