@@ -2791,7 +2791,7 @@
     }
     function movieMark(d) {
         // ряд «Чекаю»: скільки лишилось до виходу онлайн; фільм уже в кіно, але ще без цифрового релізу — «Поки в кіно»
-        if (d.__wait) { var w = dayDiff(d.__wait); if (w !== null && w > 0) return { t: w === 1 ? 'Завтра' : 'Через ' + w + ' дн.', c: 'soon' }; if (w === 0) return { t: 'Сьогодні', c: 'new' }; }
+        if (d.__wait) { var w = dayDiff(d.__wait); if (w !== null && w > 0) return { t: (d.__cinS ? 'У кіно ' : '') + (w === 1 ? 'завтра' : 'через ' + w + ' дн.').replace(/^./, function (x) { return d.__cinS ? x : x.toUpperCase(); }), c: 'soon' }; if (w === 0) return { t: 'Сьогодні', c: 'new' }; }
         if (d.__cin) return { t: 'Поки в кіно', c: 'soon' };
         var n = dayDiff(d.release_date);
         if (n !== null && n <= 0 && n >= -30) return { t: 'Новинка', c: 'new' };
@@ -7074,7 +7074,7 @@
                     var card = { id: j.id, title: j.title || j.name, original_title: j.original_title, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, release_date: j.release_date, genre_ids: genreIds(j), media_type: 'movie' };
                     if (dd && dd >= lo14 && dd <= hi) out.push({ id: j.id, movie: 1, name: j.title || j.name, poster: j.poster_path, backdrop: j.backdrop_path, season: 'M', episode: 0, epname: '', date: dd, card: card });
                     // ще не вийшов онлайн (у кіно або зовсім); старі фільми без цифрової дати в TMDB не чекаємо
-                    else if ((!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; wait.push({ date: wd, card: card }); }
+                    else if ((!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; if (wd && !dd) card.__cinS = 1; wait.push({ date: wd, card: card }); }
                 }
                 fin(); mpump();
             }, function () { fin(); mpump(); });
