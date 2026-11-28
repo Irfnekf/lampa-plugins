@@ -3782,11 +3782,14 @@
         // нижче афіші ряди мають ставати під верхнє меню, а не під нього: повертаємо відступ, щойно фокус пішов з афіші
         if (!studioMark.f) {
             studioMark.f = 1;
-            $(document).on('hover:focus', '.card,.selector', function () {
+            setInterval(function () {
                 var b = document.body;
-                if (!b.classList.contains('lmx-shome') || !this.closest || this.closest('.head')) return;
-                b.classList.toggle('lmx-sdown', !this.closest('.lmx-hero-line'));
-            });
+                if (!b || !b.classList.contains('lmx-shome')) return;
+                var f = document.querySelector('.activity--active .focus');
+                if (!f || !f.closest) return;
+                var dn = !f.closest('.lmx-hero-line');
+                if (dn !== b.classList.contains('lmx-sdown')) b.classList.toggle('lmx-sdown', dn);
+            }, 250);
         }
     }
     function studioNav() {
