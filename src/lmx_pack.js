@@ -7066,11 +7066,13 @@
         function mpump() {
             if (mi >= mlist.length) return;
             var c = mlist[mi++];
-            tget('movie/' + c.id, { append_to_response: 'release_dates' }, function (j) {
+            // дати релізів окремим запитом (append_to_response наш tget не передає); назва й постер — з самої закладки
+            tget('movie/' + c.id + '/release_dates', {}, function (rj) {
+                var j = c;
                 if (j && j.id) {
-                    var dd = digitalDate(j), rd = String(j.release_date || '');
-                    var card = { id: j.id, title: j.title, original_title: j.original_title, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, release_date: j.release_date, genre_ids: genreIds(j), media_type: 'movie' };
-                    if (dd && dd >= lo14 && dd <= hi) out.push({ id: j.id, movie: 1, name: j.title || c.title, poster: j.poster_path, backdrop: j.backdrop_path, season: 'M', episode: 0, epname: '', date: dd, card: card });
+                    var dd = digitalDate({ release_dates: rj }), rd = String(j.release_date || '');
+                    var card = { id: j.id, title: j.title || j.name, original_title: j.original_title, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, release_date: j.release_date, genre_ids: genreIds(j), media_type: 'movie' };
+                    if (dd && dd >= lo14 && dd <= hi) out.push({ id: j.id, movie: 1, name: j.title || j.name, poster: j.poster_path, backdrop: j.backdrop_path, season: 'M', episode: 0, epname: '', date: dd, card: card });
                     // ще не вийшов онлайн (у кіно або зовсім); старі фільми без цифрової дати в TMDB не чекаємо
                     else if ((!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; wait.push({ date: wd, card: card }); }
                 }
