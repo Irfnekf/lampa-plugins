@@ -7026,11 +7026,6 @@
     }
     var neQ = [];
     function neCollect(cb) {
-        // кеш на 2 години (у пам'яті й у сховищі), щоб не ганяти десятки запитів до TMDB при кожному запуску
-        if (!neCache) { var pc = jsonStore('lmx_ne_cache9', null); if (pc && pc.data && Date.now() - pc.t < 7200000) neCache = pc; }
-        if (neCache && Date.now() - neCache.t < 7200000) return cb(neCache.data, neCache.wait || []);
-        if (neBusy) return neQ.push(cb);
-        neQ = [cb];
         // серіали — нові серії; фільми — вихід онлайн. Усе з «Дивлюсь», «Подобається», закладок і «Пізніше», крім переглянутого
         var seen = {}, list = [], mlist = [], hv = favIds('viewed');
         ['look', 'like', 'book', 'wath'].forEach(function (t) {
@@ -7046,13 +7041,21 @@
             });
         });
         list = list.slice(0, 30); mlist = mlist.slice(0, 30);
+        // кеш на 2 години (у пам'яті й у сховищі), щоб не ганяти десятки запитів до TMDB при кожному запуску.
+        // Кеш дійсний, лише поки не змінились списки: на старті Lampa закладки ще не підтягнулись із синхронізації —
+        // раніше порожній результат того моменту запам'ятовувався на 2 години, і дзвіночок писав «нового немає»
+        var sig = list.map(function (c) { return c.id; }).join(',') + '|' + mlist.map(function (c) { return c.id; }).join(',');
+        if (!neCache) { var pc = jsonStore('lmx_ne_cache9', null); if (pc && pc.data) neCache = pc; }
+        if (neCache && neCache.sig === sig && Date.now() - neCache.t < 7200000) return cb(neCache.data, neCache.wait || []);
+        if (neBusy) return neQ.push(cb);
+        neQ = [cb];
         var lo = dayStr(-14), lo14 = dayStr(-30), hi = dayStr(0), out = [], wait = [], qi = 0, mi = 0, left = list.length + mlist.length;
         function done() {
             neBusy = false;
             out.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
             // «Чекаю»: найближчі першими, без відомої дати — у кінці
             wait.sort(function (a, b) { return String(a.date || '9999').localeCompare(String(b.date || '9999')); });
-            neCache = { t: Date.now(), data: out, wait: wait };
+            neCache = { t: Date.now(), data: out, wait: wait, sig: sig };
             safe(function () { Lampa.Storage.set('lmx_ne_cache9', neCache); });
             var q = neQ; neQ = [];
             q.forEach(function (f) { safe(function () { f(out, wait); }); });
@@ -7443,7 +7446,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.649';
+    var VERSION = '10.650';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
