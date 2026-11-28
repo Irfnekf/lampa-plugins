@@ -3777,6 +3777,8 @@
             else if (a.component === 'category' && /^(movie|tv|cartoon)$/.test(a.url || '')) on = a.url;
         }
         $('.lmx-snav__i').each(function () { this.classList.toggle('on', this.getAttribute('data-a') === on); });
+        // головна: афіша на всю ширину й під верхнє меню (без відступу під шапку)
+        try { document.body.classList.toggle('lmx-shome', !!a && a.component === 'main'); } catch (e) {}
     }
     function studioNav() {
         if (!studioOn() || isMobile()) return;
@@ -3970,7 +3972,10 @@
             'html ' + B + '.card.card--lmxstudio:not(#lmx-s) .card__view{background:#2b2d33 !important;border:0 !important;border-radius:.8em !important;box-shadow:none !important;height:4.6em !important;padding:0 !important;justify-content:center !important}' +
             'html ' + B + '.items-line.lmx-sstrip .scroll__body{padding-left:1.2em}' +
             // афіша нижча, ніж у «Кіно», щоб під нею одразу було видно смугу сервісів
-            'html ' + B + '.card--lmxhero:not(#lmx-s) .card__view{height:58vh !important}' +
+            'html ' + B + '.card--lmxhero:not(#lmx-s){width:100vw !important;margin-left:0 !important;margin-right:0 !important}' +
+            'html ' + B + '.card--lmxhero:not(#lmx-s) .card__view{height:64vh !important;border-radius:0 !important}' +
+            'html body.lmx-studio.lmx-shome .wrap__content{padding-top:0 !important}' +
+            B + '.head{background:linear-gradient(180deg,rgba(9,10,13,.92) 0%,rgba(9,10,13,.55) 60%,rgba(9,10,13,0) 100%)}' +
             B + '.card--lmxhero .lmx-hero__text{bottom:3.6em !important}' +
             B + '.card--lmxstudio.focus .card__view{background:#3a3d45 !important;box-shadow:0 0 0 .2em #fff !important}' +
             B + '.card__view img.lmx-swl{position:absolute !important;left:12% !important;top:24% !important;width:76% !important;height:52% !important;object-fit:contain !important;filter:brightness(0) invert(1);opacity:.95 !important}' +
@@ -3992,6 +3997,10 @@
             // сітка каталогу: 7 постерів у ряд, чисті постери без підписів поверх
             B + '.lmx-sgh~.mapping--grid>.card{width:14.2857% !important}' +
             B + '.lmx-sgh~.mapping--grid>.card .lmx-cin{display:none !important}' +
+            // як у кінотеатрах: у рядах і сітках чисті постери (назву видно на афіші й сторінці фільму), мітки UA/якість/«Нова серія» лишаються
+            B + '.card:not(.card--lmxhero):not(.card--lmxstudio):not(.card--lmxhist) .lmx-cin{display:none !important}' +
+            B + '.card:not(.card--lmxhero):not(.card--lmxstudio) .card__view{border-radius:.8em !important}' +
+            B + '.search-source,' + B + '.search__sources .selector{border-radius:2em !important}' +
             B + '.lmx-sgh~.mapping--grid>.card .card__view{border-radius:.7em !important}' +
             B + '.lmx-spill__i{display:inline-flex;width:1.25em;height:1.25em;border:1.5px solid #fff;border-radius:50%;align-items:center;justify-content:center;font-size:.75em;font-style:normal}}';
     }
@@ -7600,7 +7609,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.639';
+    var VERSION = '10.640';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
