@@ -7151,7 +7151,7 @@
         var oi = L.items;
         L.items = function () {
             var sys = (oi.call(this) || []).filter(function (n) {
-                if (!n || n.author) return false;
+                if (!n || n.author || n.from === 'lmx') return false;   // lmx — старі записи 10.651 у базі (тепер наші йдуть з пам'яті)
                 var tx = ''; try { tx = JSON.stringify([n.title, n.text]); } catch (e) {}
                 return !/CUB|Premium|преміум|премиум/i.test(tx);
             });
