@@ -7123,6 +7123,39 @@
         if (n === 1) return 'вчора';
         return n + ' ' + plural(n, 'день', 'дні', 'днів') + ' тому';
     }
+    // ===== Стандартний дзвіночок Lampa без CUB: лише вкладка «Сповіщення» з нашими новими серіями й фільмами =====
+    function noticeOn() { return String(Lampa.Storage.get('lmx_bell_mode', 'lmx') || 'lmx') === 'lmx'; }
+    function noticeSetup() {
+        var N = Lampa.Notice;
+        if (noticeSetup.done || !N || !N.classes || !N.classes.lampa) return;
+        noticeSetup.done = 1;
+        // вкладки «Всі» і «CUB» ховаємо (лишаються доступні для коду Lampa, але не перебираються при побудові вкладок)
+        ['all', 'cub'].forEach(function (k) { var v = N.classes[k]; if (v) safe(function () { Object.defineProperty(N.classes, k, { value: v, enumerable: false, configurable: true, writable: true }); }); });
+        N.display = 'lampa';
+        if (typeof N.open === 'function') { var oo = N.open; N.open = function () { this.display = 'lampa'; return oo.apply(this, arguments); }; }
+        var L = N.classes.lampa;
+        L.name = 'Сповіщення';
+        // рекламні «прем'єри» від CUB (з підписом актора) не показуємо
+        var oi = L.items;
+        L.items = function () { return (oi.call(this) || []).filter(function (n) { return n && !n.author; }); };
+    }
+    function noticeFeed(arr) {
+        var L = Lampa.Notice && Lampa.Notice.classes && Lampa.Notice.classes.lampa;
+        if (!L || typeof L.push !== 'function') return;
+        (arr || []).forEach(function (e) {
+            if (neWatched(e)) return;
+            var id = 'lmx/' + (e.movie ? 'movie/' + e.id : 'tv/' + e.id + '/' + e.season + '/' + e.episode);
+            if ((L.notices || []).some(function (n) { return n.id == id; })) return;
+            var card = {}, k;
+            for (k in e.card) card[k] = e.card[k];
+            card.source = 'tmdb';
+            safe(function () {
+                L.push({ id: id, from: 'lmx', title: e.name, text: e.movie ? 'Вийшов онлайн' : 'Нова серія' + (e.epname ? ': ' + e.epname : ''),
+                    labels: e.movie ? [] : ['S - <b>' + e.season + '</b>', 'E - <b>' + e.episode + '</b>'],
+                    time: Date.now(), poster: e.poster, card: card, method: e.movie ? 'movie' : 'tv' });
+            });
+        });
+    }
     function initNewEpBell() {
         if (!window.$) return;
         if (!document.getElementById('lmx-ne-css')) {
@@ -7152,7 +7185,8 @@
         }
         // режим дзвіночка задає налаштування «Дзвіночок у шапці» (розділ NoCub): наш показуємо лише в режимі «lmx»
         function syncMode() {
-            safe(function () { document.body.classList.toggle('lmx-bell-off', String(Lampa.Storage.get('lmx_bell_mode', 'lmx') || 'lmx') !== 'lmx'); });
+            // свій дзвіночок більше не показуємо: нові серії й фільми йдуть у стандартний дзвіночок Lampa (див. noticeFeed)
+            safe(function () { document.body.classList.add('lmx-bell-off'); });
         }
         syncMode();
         safe(function () { Lampa.Storage.listener.follow('change', function (e) { if (e && e.name === 'lmx_bell_mode') syncMode(); }); });
@@ -7167,7 +7201,8 @@
             b.toggleClass('lmx-has', n > 0);
             b.find('.lmx-nebadge').text(n > 9 ? '9+' : String(n)).css('background', color());
         }
-        function refresh() { safe(function () { neCollect(function (arr) { badge(neUnseen(arr.filter(function (e) { return !neWatched(e); })).length); }); }); }
+        function refresh() { safe(function () { neCollect(function (arr) { badge(neUnseen(arr.filter(function (e) { return !neWatched(e); })).length); if (noticeOn()) { noticeSetup(); noticeFeed(arr); } }); }); }
+        setTimeout(refresh, 15000);
         var dd = null;
         function closeDD(back, dir) {
             if (!dd) return;
@@ -7446,7 +7481,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.650';
+    var VERSION = '10.651';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
@@ -8374,7 +8409,7 @@
     // Дзвіночок: 'lmx' — наш «Нові серії» (дзвіночок CUB ховаємо), 'cub' — стандартний, 'none' — жодного
     function bellMode() { var m = String(Lampa.Storage.get('lmx_bell_mode', 'lmx') || 'lmx'); return m === 'cub' || m === 'none' ? m : 'lmx'; }
     function on(key) {
-        if (key === 'nocub_bell') return bellMode() !== 'cub';
+        if (key === 'nocub_bell') return bellMode() === 'none';   // «lmx» — стандартний дзвіночок, але з нашими сповіщеннями й без CUB
         // без налаштувань: акційні плашки CUB ховаємо завжди, суворий режим шапки вимкнений
         if (key === 'nocub_promo') return true;
         if (key === 'nocub_strict') return false;
@@ -8583,7 +8618,7 @@
         });
         S.addParam({ component: 'nocub', param: { name: 'nocub_t', type: 'title', default: '' }, field: { name: 'Сховати елементи CUB' } });
         S.addParam({
-            component: 'nocub', param: { name: 'lmx_bell_mode', type: 'select', values: { lmx: 'Наш «Нові серії» (LMX)', cub: 'Стандартний (CUB)', none: 'Сховати обидва' }, default: 'lmx' },
+            component: 'nocub', param: { name: 'lmx_bell_mode', type: 'select', values: { lmx: 'Стандартний без CUB (нові серії й фільми)', cub: 'Стандартний з CUB', none: 'Сховати' }, default: 'lmx' },
             field: { name: 'Дзвіночок у шапці', description: 'Який дзвіночок показувати: наш зі списком нових серій, стандартний CUB або жодного' },
             onChange: function () { setTimeout(function () { safe(applyBody); safe(scan); }, 50); }
         });
