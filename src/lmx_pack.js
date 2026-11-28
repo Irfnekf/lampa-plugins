@@ -206,7 +206,8 @@
         { name: 'LmxRecs',         title: 'Схоже на те, що вам сподобалось', custom: function () { return recsCall(this); }, index: 21 },
         { name: 'LmxRecsBy1',      title: 'Бо ви лайкнули…', custom: function () { return recsByCall(0); }, index: 22 },
         { name: 'LmxRecsBy2',      title: 'Бо ви лайкнули… (2)', custom: function () { return recsByCall(1); }, index: 23 },
-        { name: 'LmxLater',        title: 'Переглянути пізніше', custom: laterCall, index: 19 }
+        { name: 'LmxLater',        title: 'Переглянути пізніше', custom: laterCall, index: 19 },
+        { name: 'LmxWait',         title: 'Чекаю', custom: waitCall, index: 24 }
     ];
 
     // Максимум карток у ряду (головна й каталоги): решта — у «Ще». Менше карток — легше ТВ
@@ -908,6 +909,20 @@
             if (!list.length) return call();
             recsListHook();
             call({ title: 'Переглянути пізніше', results: list.map(function (c) { return histItem(c, null, 'wath'); }), source: 'tmdb', url: 'lmx://fav/wath', page: 1, more: moreW, total_pages: moreW ? Math.ceil(totW / 20) : 1 });
+        };
+    }
+
+    // «Чекаю»: фільми й серіали з закладок і списків, які ще не вийшли онлайн (фільм) або чекають прем'єри чи нового сезону (серіал).
+    // Дані — з того ж збору, що й дзвіночок (кеш 2 год); якщо збір ще йде довше 8 с, ряд цього разу не показуємо, щоб не гальмувати головну
+    function waitCall() {
+        return function (call) {
+            var once = false, tm = setTimeout(function () { if (once) return; once = true; call(); }, 8000);
+            neCollect(function (out, wait) {
+                if (once) return; once = true; clearTimeout(tm);
+                var l = (wait || []).slice(0, ROW_MAX).map(function (w) { var c = {}, k; for (k in w.card) c[k] = w.card[k]; return c; });
+                if (l.length < 1) return call();
+                call({ title: 'Чекаю', results: l, source: 'tmdb', page: 1, more: false, total_pages: 1 });
+            });
         };
     }
 
@@ -2775,6 +2790,9 @@
         return null;
     }
     function movieMark(d) {
+        // ряд «Чекаю»: скільки лишилось до виходу онлайн; фільм уже в кіно, але ще без цифрового релізу — «Поки в кіно»
+        if (d.__wait) { var w = dayDiff(d.__wait); if (w !== null && w > 0) return { t: w === 1 ? 'Завтра' : 'Через ' + w + ' дн.', c: 'soon' }; if (w === 0) return { t: 'Сьогодні', c: 'new' }; }
+        if (d.__cin) return { t: 'Поки в кіно', c: 'soon' };
         var n = dayDiff(d.release_date);
         if (n !== null && n <= 0 && n >= -30) return { t: 'Новинка', c: 'new' };
         if (n !== null && n > 0) return { t: 'Скоро', c: 'soon' };
@@ -6982,49 +7000,89 @@
     // Лічильник показує лише те, що ще не бачив; після відкриття списку скидається
     var neCache = null, neBusy = false;
     function neKey(e) { return e.season + ':' + e.episode; }
+    // Дата виходу фільму онлайн: найраніший цифровий (4), фізичний (5) чи телевізійний (6) реліз у будь-якій країні з TMDB release_dates.
+    // Прем'єру в кінотеатрах (3) не беремо: тоді в онлайні лише запис з екрана
+    function digitalDate(j) {
+        var best = '';
+        ((j && j.release_dates && j.release_dates.results) || []).forEach(function (c) {
+            (c.release_dates || []).forEach(function (r) {
+                if ((r.type === 4 || r.type === 5 || r.type === 6) && r.release_date) { var d = String(r.release_date).slice(0, 10); if (!best || d < best) best = d; }
+            });
+        });
+        return best;
+    }
+    var neQ = [];
     function neCollect(cb) {
         // кеш на 2 години (у пам'яті й у сховищі), щоб не ганяти десятки запитів до TMDB при кожному запуску
-        if (!neCache) { var pc = jsonStore('lmx_ne_cache7', null); if (pc && pc.data && Date.now() - pc.t < 7200000) neCache = pc; }
-        if (neCache && Date.now() - neCache.t < 7200000) return cb(neCache.data);
-        if (neBusy) return cb(neCache ? neCache.data : []);
-        var seen = {}, list = [];
+        if (!neCache) { var pc = jsonStore('lmx_ne_cache8', null); if (pc && pc.data && Date.now() - pc.t < 7200000) neCache = pc; }
+        if (neCache && Date.now() - neCache.t < 7200000) return cb(neCache.data, neCache.wait || []);
+        if (neBusy) return neQ.push(cb);
+        neQ = [cb];
+        // серіали — нові серії; фільми — вихід онлайн. Усе з «Дивлюсь», «Подобається», закладок і «Пізніше», крім переглянутого
+        var seen = {}, list = [], mlist = [], hv = favIds('viewed');
         ['look', 'like', 'book', 'wath'].forEach(function (t) {
             var a = []; try { a = Lampa.Favorite.get({ type: t }) || []; } catch (e) {}
             a.forEach(function (c) {
-                if (!c || !c.id || seen[c.id]) return;
-                if (!(c.media_type === 'tv' || c.name || c.first_air_date || c.number_of_seasons)) return;
-                seen[c.id] = 1; list.push(c);
+                if (!c || !c.id) return;
+                var tv = !!(c.media_type === 'tv' || c.name || c.first_air_date || c.number_of_seasons) && c.media_type !== 'movie' && !c.title;
+                var k = (tv ? 'tv' : 'movie') + c.id;
+                if (seen[k]) return;
+                seen[k] = 1;
+                if (tv) list.push(c); else if (!hv[k]) mlist.push(c);
             });
         });
-        list = list.slice(0, 30);
-        if (!list.length) { neCache = { t: Date.now(), data: [] }; return cb([]); }
-        neBusy = true;
-        var lo = dayStr(-7), hi = dayStr(0), out = [], qi = 0, left = list.length;
-        function fin() {
-            if (--left > 0) return;
+        list = list.slice(0, 30); mlist = mlist.slice(0, 30);
+        var lo = dayStr(-7), lo14 = dayStr(-14), hi = dayStr(0), out = [], wait = [], qi = 0, mi = 0, left = list.length + mlist.length;
+        function done() {
             neBusy = false;
             out.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-            neCache = { t: Date.now(), data: out };
-            safe(function () { Lampa.Storage.set('lmx_ne_cache7', neCache); });
-            cb(out);
+            // «Чекаю»: найближчі першими, без відомої дати — у кінці
+            wait.sort(function (a, b) { return String(a.date || '9999').localeCompare(String(b.date || '9999')); });
+            neCache = { t: Date.now(), data: out, wait: wait };
+            safe(function () { Lampa.Storage.set('lmx_ne_cache8', neCache); });
+            var q = neQ; neQ = [];
+            q.forEach(function (f) { safe(function () { f(out, wait); }); });
         }
+        if (!left) { neBusy = true; return done(); }
+        neBusy = true;
+        function fin() { if (--left === 0) done(); }
         function pump() {
             if (qi >= list.length) return;
             var c = list[qi++];
             load(c.id, function (j) {
-                var le = j && j.last_episode_to_air;
+                var le = j && j.last_episode_to_air, nx = j && j.next_episode_to_air;
+                var card = j && { id: j.id, name: j.name, original_name: j.original_name, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, first_air_date: j.first_air_date, genre_ids: genreIds(j), media_type: 'tv' };
                 if (le && le.air_date && le.air_date >= lo && le.air_date <= hi) {
-                    out.push({ id: j.id, name: j.name || c.name, poster: j.poster_path, backdrop: j.backdrop_path, season: le.season_number, episode: le.episode_number, epname: le.name || '', date: le.air_date,
-                        card: { id: j.id, name: j.name, original_name: j.original_name, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, first_air_date: j.first_air_date, original_language: j.original_language, number_of_seasons: j.number_of_seasons, seasons: (j.seasons || []).map(function (x) { return { season_number: x.season_number, episode_count: x.episode_count }; }), media_type: 'tv', source: 'tmdb' } });
+                    out.push({ id: j.id, name: j.name || c.name, poster: j.poster_path, backdrop: j.backdrop_path, season: le.season_number, episode: le.episode_number, epname: le.name || '', date: le.air_date, card: card });
+                }
+                // ще не вийшов серіал або чекаємо прем'єру нового сезону
+                if (j && j.id) {
+                    if (!le && (!j.first_air_date || j.first_air_date > hi) && j.status !== 'Canceled' && j.status !== 'Ended') wait.push({ date: j.first_air_date || (nx && nx.air_date) || '', card: card });
+                    else if (le && nx && nx.episode_number === 1 && nx.air_date && nx.air_date > hi) wait.push({ date: nx.air_date, season: nx.season_number, card: card });
                 }
                 fin(); pump();
             });
         }
-        for (var k = 0; k < 2; k++) pump();
+        function mpump() {
+            if (mi >= mlist.length) return;
+            var c = mlist[mi++];
+            tget('movie/' + c.id, { append_to_response: 'release_dates' }, function (j) {
+                if (j && j.id) {
+                    var dd = digitalDate(j), rd = String(j.release_date || '');
+                    var card = { id: j.id, title: j.title, original_title: j.original_title, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, release_date: j.release_date, genre_ids: genreIds(j), media_type: 'movie' };
+                    if (dd && dd >= lo14 && dd <= hi) out.push({ id: j.id, movie: 1, name: j.title || c.title, poster: j.poster_path, backdrop: j.backdrop_path, season: 'M', episode: 0, epname: '', date: dd, card: card });
+                    // ще не вийшов онлайн (у кіно або зовсім); старі фільми без цифрової дати в TMDB не чекаємо
+                    else if ((!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; wait.push({ date: wd, card: card }); }
+                }
+                fin(); mpump();
+            }, function () { fin(); mpump(); });
+        }
+        for (var k = 0; k < 2; k++) { pump(); mpump(); }
     }
     // уже переглянута серія (або пізніша в цьому ж сезоні) не має сповіщати
     function neWatched(e) {
         try {
+            if (e.movie) { var w0 = watchProgress(e.card); return !!(favIds('viewed')['movie' + e.id] || (w0 && w0.pct >= 85)); }
             var w = watchProgress(e.card);
             if (!w || !w.s) return false;
             if (w.s > e.season) return true;
@@ -7110,10 +7168,11 @@
                 var arr = arr0.filter(function (e) { return !neWatched(e); });
                 var seen = jsonStore('lmx_ne_seen', {}), fresh = {}, nFresh = 0;
                 arr.forEach(function (e) { fresh[e.id] = seen[e.id] !== neKey(e); if (fresh[e.id]) nFresh++; });
-                if (!arr.length) { if (Lampa.Noty) Lampa.Noty.show('Нових серій за останній тиждень немає'); return; }
+                if (!arr.length) { if (Lampa.Noty) Lampa.Noty.show('Нових серій і фільмів немає'); return; }
+                var hasMv = arr.some(function (e) { return e.movie; });
                 var c = color();
                 dd = $('<div class="lmx-nedd"></div>');
-                dd.append($('<div class="lmx-nedd__h">Нові серії</div>').append($('<span></span>').text(nFresh ? nFresh + ' ' + plural(nFresh, 'непереглянута', 'непереглянуті', 'непереглянутих') : 'усе переглянуто')));
+                dd.append($('<div class="lmx-nedd__h"></div>').text(hasMv ? 'Нові серії й фільми' : 'Нові серії').append($('<span></span>').text(nFresh ? nFresh + ' ' + plural(nFresh, 'непереглянута', 'непереглянуті', 'непереглянутих') : 'усе переглянуто')));
                 var els = [];
                 arr.forEach(function (e) {
                     var el = $('<div class="selector lmx-ne"></div>');
@@ -7122,11 +7181,11 @@
                     if (fresh[e.id]) el.append($('<div class="lmx-ne__n">НОВА</div>').css('background', c));
                     var tx = $('<div class="lmx-ne__x"></div>');
                     tx.append($('<div class="lmx-ne__t"></div>').text(e.name));
-                    tx.append($('<div class="lmx-ne__s"></div>').append($('<b></b>').css('color', c).text('S' + e.season + ' E' + e.episode)).append(document.createTextNode((e.epname ? ' · ' + e.epname : '') + ' · ' + neAgo(e.date))));
+                    tx.append($('<div class="lmx-ne__s"></div>').append($('<b></b>').css('color', c).text(e.movie ? 'Вийшов онлайн' : 'S' + e.season + ' E' + e.episode)).append(document.createTextNode((e.epname ? ' · ' + e.epname : '') + ' · ' + neAgo(e.date))));
                     el.append(tx);
                     el.on('hover:enter click', function () {
                         closeDD();
-                        Lampa.Activity.push({ url: '', component: 'full', id: e.id, method: 'tv', card: e.card, source: 'tmdb' });
+                        Lampa.Activity.push({ url: '', component: 'full', id: e.id, method: e.movie ? 'movie' : 'tv', card: e.card, source: 'tmdb' });
                     });
                     dd.append(el); els.push(el[0]);
                 });
@@ -7168,7 +7227,7 @@
             var th = box.find('.lmx-themebtn').eq(0);
             if (th.length) th.after(b); else { var se = box.find('.open--settings').eq(0); if (se.length) se.before(b); else box.append(b); }
             // якщо є свіжий кеш, лічильник показуємо одразу (без мережі)
-            safe(function () { var pc = neCache || jsonStore('lmx_ne_cache7', null); if (pc && pc.data && Date.now() - pc.t < 7200000) refresh(); });
+            safe(function () { var pc = neCache || jsonStore('lmx_ne_cache8', null); if (pc && pc.data && Date.now() - pc.t < 7200000) refresh(); });
         }
         ensure();
         var n = 0, iv = setInterval(function () { ensure(); if (++n > 20) clearInterval(iv); }, 1500);
@@ -7366,7 +7425,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.643';
+    var VERSION = '10.644';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
