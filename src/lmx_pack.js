@@ -724,8 +724,8 @@
 
         // ---- Вигляд ----
         H.title('lmx_t_look', 'Зовнішній вигляд');
-        H.select('lmx_theme', { prem: 'Кіно', apple: 'Скло', 'default': 'Полегшена' }, 'prem', 'Тема',
-            'Змінює вигляд карток, банера, меню та сторінки фільму. Кіно — як у стрімінгових сервісах: афіша з великою назвою, темні плитки каталогів, біла рамка у фокусі; Скло — напівпрозорі скляні панелі на темному кольоровому тлі; Полегшена — найпростіша й найлегша для слабких пристроїв. Після вибору Lampa перезапуститься сама', function () { reloadApp(); });
+        H.select('lmx_theme', { prem: 'Кіно', studio: 'Студія', apple: 'Скло', 'default': 'Полегшена' }, 'prem', 'Тема',
+            'Змінює вигляд карток, банера, меню та сторінки фільму. Кіно — як у стрімінгових сервісах: афіша з великою назвою, темні плитки каталогів, біла рамка у фокусі; Студія — верхнє меню замість бічного, велика афіша з логотипом, каталоги сіткою з фільтрами; Скло — напівпрозорі скляні панелі на темному кольоровому тлі; Полегшена — найпростіша й найлегша для слабких пристроїв. Після вибору Lampa перезапуститься сама', function () { reloadApp(); });
         H.select('lmx_card_size', { m: 'Стандартні', l: 'Трохи більші', xl: 'Великі' }, 'm', 'Розмір карток', 'Ширина постерів у рядах', restyle);
 
         // ---- Головна ----
@@ -1775,7 +1775,9 @@
     // «білборд»-теми (Apple TV та HBO): афіша на весь екран, точки й автопрокрутка
     // розмір картинки афіші скрізь 1280 px: на 4K-телевізорі менші розміри виглядають розмитими
     var HERO_IMG = 'w1280';
-    function themeBase() { var t = getStr('lmx_theme', 'default'); return t === 'hbo' ? 'prem' : t; }
+    // «Студія» (studio) успадковує поведінку «Кіно» (prem): усе, що перевіряє themeBase() === 'prem', працює й у ній; свій вигляд — через body.lmx-studio
+    function themeBase() { var t = getStr('lmx_theme', 'default'); return t === 'hbo' || t === 'studio' ? 'prem' : t; }
+    function studioOn() { return getStr('lmx_theme', 'default') === 'studio'; }
     // «Прем’єра»: назва афіші як вордмарк — головне слово дуже велике, після двокрапки/тире менший рядок з розрядкою
     function heroTitle(t) {
         t = String(t || '');
@@ -1969,7 +1971,7 @@
         var ovMax = getStr('lmx_theme', 'default') === 'default' ? 120 : 190;
         if (ov.length > ovMax) ov = ov.slice(0, ovMax - 3).replace(/\s+\S*$/, '') + '…';
         var tagHtml = m.__tag ? '<span class="lmx-hero__tag lmx-t-' + m.__tag + '">' + (m.__tag === 'soon' ? 'Скоро · ' + fmtShort(m.release_date || m.first_air_date) : m.__season ? 'Новий сезон' : 'Вже вийшов') + '</span>' : (m.__trend ? '<span class="lmx-hero__tag lmx-t-trend">' + (m.__air ? 'Виходить зараз' : 'У тренді') + '</span>' : '');
-        var premT = themeBase() === 'prem';
+        var premT = themeBase() === 'prem' && !(studioOn() && !phone);
         view.append('<div class="lmx-hero__shade"></div><div class="lmx-hero__text">' + (premT ? '<div class="lmx-hero__kick">' + (tagHtml || (isTv ? 'Серіал' : 'Фільм')) + '</div>' : '') + '<div class="lmx-hero__title">' +
             heroTitle(m.title || m.name) + '</div><div class="lmx-hero__meta">' +
             (premT ? '' : tagHtml) +
@@ -1977,9 +1979,11 @@
             '<span>' + (isTv ? 'Серіал' : 'Фільм') + '</span>' + (year ? '<span>' + year + '</span>' : '') +
             (getStr('lmx_theme', 'default') === 'prem' && GENRES[(m.genre_ids || [])[0]] ? '<span>' + GENRES[(m.genre_ids || [])[0]] + '</span>' : '') +
             '</div><div class="lmx-hero__o">' + esc(ov) + '</div>' +
-            ((getStr('lmx_theme', 'default') === 'apple' || (isMobile() && themeBase() === 'default')) ? '<div class="lmx-hero__acts"><span class="lmx-hero__btn">&#9654;&#xFE0E;&nbsp; Дивитись</span><span class="lmx-hero__circ">+</span></div>' :
+            (studioOn() && !phone ? '<div class="lmx-hero__acts lmx-sacts"><span class="lmx-hero__btn">&#9654;&#xFE0E;&nbsp; Дивитися</span><span class="lmx-spill"><span class="lmx-hero__circ">+</span><i></i><span class="lmx-spill__i">i</span></span></div>' :
+            (getStr('lmx_theme', 'default') === 'apple' || (isMobile() && themeBase() === 'default')) ? '<div class="lmx-hero__acts"><span class="lmx-hero__btn">&#9654;&#xFE0E;&nbsp; Дивитись</span><span class="lmx-hero__circ">+</span></div>' :
                 (themeBase() === 'hbo' || themeBase() === 'prem') ? '<div class="lmx-hero__acts"><span class="lmx-hero__about"><i>i</i>' + (isTv ? 'Про серіал' : 'Про фільм') + '</span><span class="lmx-hero__btn">&#9654;&#xFE0E;&nbsp; Дивитись</span></div>' : '') + '</div>');
         safe(function () { if (m && m.id && view[0]) uaqWant(view[0], m, isTv ? 'tv' : 'movie'); });
+        if (studioOn() && !phone) safe(function () { studioHeroLogo(view, m, isTv); });
         if (phone) {
             var dh = '<div class="lmx-pdots">'; for (var di = 0; di < n; di++) dh += '<i' + (di === idx ? ' class="on"' : '') + '></i>'; dh += '</div>';
             view.find('.lmx-hero__text').append(dh);
@@ -2224,6 +2228,14 @@
                                         view.find('img').css('opacity', 0);
                                         h.find('.card__title,.card__age,.card__vote').remove();
                                         var lg = logos[x[2]];
+                                        // «Студія»: білі логотипи-вордмарки на темних плитках в одній панелі
+                                        if (studioOn() && !isMobile()) {
+                                            var wl = wlogos[x[0]];
+                                            view.css('background-color', '');
+                                            view.append(wl ? '<img class="lmx-swl" src="' + imgUrl(wl, 'w300') + '">' : '<div class="lmx-studio__name lmx-swn">' + esc(x[1]) + '</div>');
+                                            setTimeout(function () { var ln = h.closest('.items-line'); if (ln.length) ln.addClass('lmx-sstrip'); }, 0);
+                                            return;
+                                        }
                                         if (journalOn()) {
                                             view.append((lg ? '<img class="lmx-studio__logo" src="' + imgUrl(lg, 'w154') + '">' : '') + '<div class="lmx-studio__name">' + esc(x[1]) + '</div>');
                                             return;
@@ -2241,17 +2253,37 @@
                 });
                 call({ title: row.title, results: items, params: { items: { mapping: 'line', view: 15 } } });
             }
+            var wlogos = {};
+            // «Студія»: вордмарки сервісів беремо з логотипів телемереж TMDB (провайдерські логотипи — квадратні іконки застосунків)
+            if (studioOn() && !isMobile()) {
+                var wl = 0, wk = Object.keys(SNET);
+                var wdone = function () { if (++wl === wk.length + 1) done0(); };
+                wk.forEach(function (k) {
+                    var c = studioNetCache[k];
+                    if (c !== undefined) { if (c) wlogos[k] = c; return wdone(); }
+                    tget('network/' + SNET[k], {}, function (j) { studioNetCache[k] = (j && j.logo_path) || ''; if (studioNetCache[k]) wlogos[k] = studioNetCache[k]; wdone(); }, function () { wdone(); });
+                });
+                var done0 = done; done = function () {};
+                return provs(function () { wdone(); });
+            }
+            provs(done);
+            function provs(fin) {
             tget('watch/providers/movie?watch_region=UA', {}, function (j) {
                 ((j && j.results) || []).forEach(function (p) { logos[p.provider_id] = p.logo_path; });
                 // AMC+ є лише в США — його логотип добираємо звідти
                 tget('watch/providers/movie?watch_region=US', {}, function (u) {
                     ((u && u.results) || []).forEach(function (p) { if (!logos[p.provider_id]) logos[p.provider_id] = p.logo_path; });
-                    done();
-                }, function () { done(); });
-            }, function () { done(); });
+                    fin();
+                }, function () { fin(); });
+            }, function () { fin(); });
+            }
         };
     }
+    // телемережі TMDB, чиї логотипи — вордмарки сервісів (для теми «Студія»)
+    var SNET = { netflix: 213, hbo: 3186, apple: 2552, amazon: 1024, disney: 2739, paramount: 4330, hulu: 453, amc: 4661, sky: 4710 }, studioNetCache = {};
     function openService(x) {
+        // «Студія»: стрімінги відкриваються сіткою з фільтрами (як у кінотеатрах); Аніме, Дорами, Українське й «Під настрій» — рядами, як завжди
+        if (studioOn() && !isMobile() && SVC[x[0]] && SNET[x[0]]) return studioGrid(x[0], { k: 'movie', g: 0, y: '', s: 'pop' });
         registerServicePage();
         Lampa.Activity.push({ url: '', title: x[1], component: 'lmx_service', service_id: x[0], page: 1 });
     }
@@ -3722,9 +3754,248 @@
             try { if (document.fonts && document.fonts.load) ['700 1em Oswald', '600 1em Oswald', '500 1em Inter', '700 1em Inter', '800 1em Inter'].forEach(function (f) { document.fonts.load(f, 'АаБбЯя'); }); } catch (e) {}
         };
     }
+    // ===== Тема «Студія» =====
+    // Верхнє меню-«пігулка» замість бічного (Головна / Фільми / Мультфільми / Серіали / Закладки), годинник у пігулці праворуч,
+    // велика афіша з логотипом, смуга логотипів сервісів, каталоги сіткою з фільтрами. Поведінку бере від «Кіно» (themeBase() === 'prem')
+    var SNAV = [['main', 'Головна'], ['movie', 'Фільми'], ['cartoon', 'Мультфільми'], ['tv', 'Серіали']];
+    function studioGo(a) {
+        var mi = $('.menu .menu__item[data-action="' + a + '"]').eq(0);
+        if (mi.length) { mi.trigger('hover:enter'); return; }
+        if (a === 'main') Lampa.Activity.push({ url: '', title: 'Головна', component: 'main', source: 'tmdb', page: 1 });
+        else if (a === 'favorite') Lampa.Activity.push({ url: '', title: 'Закладки', component: 'bookmarks', page: 1 });
+        else Lampa.Activity.push({ url: a, title: a, component: 'category', source: 'tmdb', page: 1 });
+    }
+    function studioMark() {
+        var a = null;
+        try { a = Lampa.Activity.active(); } catch (e) {}
+        var on = '';
+        if (a) {
+            if (a.component === 'main') on = 'main';
+            else if (a.component === 'bookmarks' || a.component === 'favorite') on = 'favorite';
+            else if (a.component === 'category' && /^(movie|tv|cartoon)$/.test(a.url || '')) on = a.url;
+        }
+        $('.lmx-snav__i').each(function () { this.classList.toggle('on', this.getAttribute('data-a') === on); });
+    }
+    function studioNav() {
+        if (!studioOn() || isMobile()) return;
+        var body = $('.head__body').eq(0);
+        if (!body.length || body.find('.lmx-snav').length) return studioMark();
+        var nav = $('<div class="lmx-snav"></div>');
+        var srch = body.find('.open--search').eq(0);
+        if (srch.length) nav.append(srch);
+        SNAV.forEach(function (x) {
+            var b = $('<div class="head__action selector lmx-snav__i" data-a="' + x[0] + '">' + x[1] + '</div>');
+            b.on('hover:enter click', function () { studioGo(x[0]); });
+            nav.append(b);
+        });
+        var bm = $('<div class="head__action selector lmx-snav__i lmx-snav__bm" data-a="favorite" title="Закладки"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg></div>');
+        bm.on('hover:enter click', function () { studioGo('favorite'); });
+        nav.append(bm);
+        var acts = body.find('.head__actions').eq(0);
+        if (acts.length) acts.before(nav); else body.append(nav);
+        studioMark();
+    }
+    function studioHeroLogo(view, m, isTv) {
+        var kind = isTv ? 'tv' : 'movie', key = kind + m.id;
+        function put(path) {
+            if (!path) return;
+            var t = view.find('.lmx-hero__title');
+            if (!t.length || t.find('img').length) return;
+            var im = new Image();
+            im.className = 'lmx-slogo';
+            im.alt = '';
+            im.onload = function () { t.addClass('lmx-hasimg').empty().append(im); };
+            im.src = imgUrl(path, 'w500');
+        }
+        if (key in logoCache) return put(logoCache[key] && logoCache[key].file_path ? logoCache[key].file_path : logoCache[key]);
+        Lampa.Api.sources.tmdb.get(kind + '/' + m.id + '/images?include_image_language=uk%2Cen%2Cnull', {}, function (j) {
+            logoCache[key] = pickLogo(j && j.logos); capKeys(logoCache, 80);
+            var l = logoCache[key];
+            put(l && l.file_path ? l.file_path : l);
+        }, function () {});
+    }
+    // ===== «Студія»: каталог сервісу сіткою (Lampa category_full) + шапка з логотипом, «Фільми / Серіали» і фільтрами =====
+    var SG_GEN = {
+        movie: [[28, 'Бойовик'], [12, 'Пригоди'], [35, 'Комедія'], [18, 'Драма'], [80, 'Кримінал'], [53, 'Трилер'], [27, 'Жахи'], [878, 'Фантастика'], [14, 'Фентезі'], [9648, 'Детектив'], [10749, 'Мелодрама'], [16, 'Анімація'], [10751, 'Сімейний'], [36, 'Історичний'], [10752, 'Військовий'], [99, 'Документальний']],
+        tv: [[10759, 'Бойовик і пригоди'], [35, 'Комедія'], [18, 'Драма'], [80, 'Кримінал'], [9648, 'Детектив'], [10765, 'Фантастика й фентезі'], [16, 'Анімація'], [10751, 'Сімейний'], [10768, 'Війна й політика'], [99, 'Документальний']]
+    };
+    var SG_SORT = [['pop', 'Популярне'], ['new', 'Нове'], ['top', 'Найвищий рейтинг']];
+    function sgYears() {
+        var Y = new Date().getFullYear(), out = [['', 'Усі роки']], y;
+        for (y = Y; y >= Y - 9; y--) out.push([String(y), String(y)]);
+        out.push(['2010s', '2010-ті'], ['2000s', '2000-ні'], ['1990s', '1990-ті'], ['old', 'Раніше']);
+        return out;
+    }
+    function sgUrl(key, st) {
+        var c = SVC[key], mv = st.k === 'movie', dk = mv ? 'primary_release_date' : 'first_air_date', q = (mv ? c.mf : c.tf), t0 = dayStr(0);
+        if (st.g) q += '&with_genres=' + st.g;
+        var y = st.y, a = '', b = '';
+        if (/^\d{4}$/.test(y)) { a = y + '-01-01'; b = y + '-12-31'; }
+        else if (/^\d{4}s$/.test(y)) { a = y.slice(0, 4) + '-01-01'; b = (+y.slice(0, 4) + 9) + '-12-31'; }
+        else if (y === 'old') b = '1989-12-31';
+        if (a) q += '&' + dk + '.gte=' + a;
+        if (b) q += '&' + dk + '.lte=' + b;
+        if (st.s === 'new') q += '&sort_by=' + dk + '.desc&vote_count.gte=5' + (b ? '' : '&' + dk + '.lte=' + t0);
+        else if (st.s === 'top') q += '&sort_by=vote_average.desc&vote_count.gte=' + (mv ? 300 : 150);
+        else q += '&sort_by=popularity.desc';
+        return 'discover/' + st.k + '?' + q;
+    }
+    function studioGrid(key, st, replace) {
+        var x = SERVICES.filter(function (s0) { return s0[0] === key; })[0];
+        if (!x) return;
+        var o = { url: sgUrl(key, st), title: x[1], component: 'category_full', source: 'tmdb', page: 1, lmx_sg: { key: key, k: st.k, g: st.g, y: st.y, s: st.s } };
+        if (replace) Lampa.Activity.replace(o); else Lampa.Activity.push(o);
+    }
+    function sgLabel(list, v, def) { var f = list.filter(function (e) { return String(e[0]) === String(v); })[0]; return f ? f[1] : def; }
+    function sgHeader(obj) {
+        var sg = obj && obj.lmx_sg;
+        if (!sg || !studioOn()) return;
+        var act = obj.activity && obj.activity.render ? obj.activity.render() : null, n = 0;
+        if (!act) return;
+        var iv = setInterval(function () {
+            var body = act.find('.scroll__body').eq(0), grid = body.find('.mapping--grid').eq(0);
+            if (++n > 60) clearInterval(iv);
+            if (!grid.length) return;
+            clearInterval(iv);
+            if (body.find('.lmx-sgh').length) return;
+            var st = { k: sg.k, g: sg.g, y: sg.y, s: sg.s }, key = sg.key;
+            var wl = studioNetCache[key];
+            var name = (SERVICES.filter(function (s0) { return s0[0] === key; })[0] || [])[1] || '';
+            var h = $('<div class="lmx-sgh"><div class="lmx-sgh__l"><div class="lmx-sgh__logo">' + (wl ? '<img src="' + imgUrl(wl, 'w300') + '">' : '<span>' + esc(name) + '</span>') + '</div>' +
+                '<div class="lmx-sgh__tg"><div class="selector lmx-sgb' + (st.k === 'movie' ? ' on' : '') + '" data-k="movie">Фільми</div><div class="selector lmx-sgb' + (st.k === 'tv' ? ' on' : '') + '" data-k="tv">Серіали</div></div></div>' +
+                '<div class="lmx-sgh__r">' +
+                (st.g || st.y || st.s !== 'pop' ? '<div class="selector lmx-sgb lmx-sgb--x" data-f="reset" title="Скинути фільтри">↺</div>' : '') +
+                '<div class="selector lmx-sgb lmx-sgb--dd" data-f="g">' + esc(st.g ? sgLabel(SG_GEN[st.k], st.g, 'Усі жанри') : 'Усі жанри') + '<i></i></div>' +
+                '<div class="selector lmx-sgb lmx-sgb--dd" data-f="y">' + esc(sgLabel(sgYears(), st.y, 'Усі роки')) + '<i></i></div>' +
+                '<div class="selector lmx-sgb lmx-sgb--dd lmx-sgb--s" data-f="s"><b></b>' + esc(sgLabel(SG_SORT, st.s, 'Популярне')) + '<i></i></div>' +
+                '</div></div>');
+            function go(ns) { studioGrid(key, ns, true); }
+            h.find('.lmx-sgb').on('hover:enter click', function () {
+                var el = this, k = el.getAttribute('data-k'), f = el.getAttribute('data-f'), ns = { k: st.k, g: st.g, y: st.y, s: st.s };
+                if (k) { if (k === st.k) return; ns.k = k; ns.g = 0; return go(ns); }
+                if (f === 'reset') return go({ k: st.k, g: 0, y: '', s: 'pop' });
+                var list = f === 'g' ? [[0, 'Усі жанри']].concat(SG_GEN[st.k]) : f === 'y' ? sgYears() : SG_SORT, cur = f === 'g' ? st.g : f === 'y' ? st.y : st.s;
+                var enabled = Lampa.Controller.enabled().name;
+                Lampa.Select.show({
+                    title: f === 'g' ? 'Жанр' : f === 'y' ? 'Рік' : 'Сортування',
+                    items: list.map(function (e) { return { title: e[1], v: e[0], selected: String(e[0]) === String(cur) }; }),
+                    onSelect: function (it) { Lampa.Controller.toggle(enabled); if (String(it.v) === String(cur)) return; ns[f] = it.v; go(ns); },
+                    onBack: function () { Lampa.Controller.toggle(enabled); }
+                });
+            });
+            grid.before(h);
+            h.find('.selector').addClass('layer--visible layer--render');
+            // фокус на першому ряду сітки: Lampa прокручує так, що шапка ховається під верхнє меню — для першого ряду тримаємо прокрутку на нулі
+            var sb = body[0];
+            function topFix(el) {
+                try {
+                    var cards = grid[0].children, i, per = 7;
+                    for (i = 0; i < Math.min(cards.length, per); i++) if (cards[i] === el) { sb.style.transform = 'translate3d(0px, 0px, 0px)'; return; }
+                } catch (e) {}
+            }
+            grid.on('hover:focus', '.card', function () { var el = this; topFix(el); setTimeout(function () { topFix(el); }, 30); });
+            h.on('hover:focus', '.lmx-sgb', function () { sb.style.transform = 'translate3d(0px, 0px, 0px)'; setTimeout(function () { sb.style.transform = 'translate3d(0px, 0px, 0px)'; }, 30); });
+            setTimeout(function () { var f = grid.find('.card.focus')[0]; if (f) topFix(f); }, 50);
+            // кнопки шапки мають потрапити в навігацію пультом: перезбираємо колекцію екрана, фокус лишається на картці
+            // навігація пультом: «вгору» з першого ряду сітки — на кнопки шапки (окремий контролер), «вниз» з шапки — назад у сітку
+            var btns = h.find('.selector').toArray(), bi = 0, lastCard = null;
+            function bfocus(i) { bi = Math.max(0, Math.min(btns.length - 1, i)); Lampa.Controller.collectionFocus(btns[bi], h[0]); sb.style.transform = 'translate3d(0px, 0px, 0px)'; }
+            Lampa.Controller.add('lmx_sgh', {
+                toggle: function () { Lampa.Controller.collectionSet(h[0]); bfocus(bi); },
+                left: function () { if (bi > 0) bfocus(bi - 1); },
+                right: function () { if (bi < btns.length - 1) bfocus(bi + 1); },
+                up: function () { Lampa.Controller.toggle('head'); },
+                down: function () { Lampa.Controller.toggle('content'); if (lastCard) setTimeout(function () { try { Lampa.Controller.collectionFocus(lastCard, act.find('.scroll')[0]); topFix(lastCard); } catch (e) {} }, 0); },
+                back: function () { Lampa.Activity.backward(); }
+            });
+            var tries = 0, tiv = setInterval(function () {
+                try {
+                    if (++tries > 60) return clearInterval(tiv);
+                    var en = Lampa.Controller.enabled();
+                    if (!en || en.name !== 'content' || !en.controller || !act.hasClass('activity--active')) return;
+                    clearInterval(tiv);
+                    var ctl = en.controller, up0 = ctl.up;
+                    if (ctl.__lmxSg) return;
+                    ctl.__lmxSg = 1;
+                    ctl.up = function () {
+                        var f = grid.find('.card.focus')[0], cards = grid[0].children, i;
+                        for (i = 0; i < Math.min(cards.length, 7); i++) if (cards[i] === f) { lastCard = f; return Lampa.Controller.toggle('lmx_sgh'); }
+                        return up0.apply(this, arguments);
+                    };
+                } catch (e) { clearInterval(tiv); }
+            }, 150);
+        }, 100);
+    }
+    function studioCss() {
+        if (!studioOn()) return '';
+        var B = 'body.lmx-studio ', P = 'rgba(28,30,36,.88)', BR = '1px solid rgba(255,255,255,.08)';
+        // лише для ТВ/ПК: на телефоні шапка й афіша лишаються як у «Кіно»
+        return '@media (min-width:761px){' +
+            B + '.full-start__button{border-radius:2em !important}' +
+            // шапка: лого ліворуч, меню-пігулка по центру, годинник і профіль праворуч
+            B + '.head__body{position:relative;align-items:center}' +
+            B + '.head__backward,' + B + '.head__menu-icon,' + B + '.head__title,' + B + '.head__markers,' + B + '.head__time>div:last-child,' + B + '.head .full--screen,' + B + '.head .notice--icon{display:none !important}' +
+            B + '.lmx-snav{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;padding:.3em .4em;border-radius:2em;background:' + P + ';border:' + BR + ';z-index:2}' +
+            B + '.lmx-snav .head__action{width:auto !important;height:auto !important;min-width:0;margin:0 .1em !important;padding:.5em 1em !important;border-radius:2em !important;background:none !important;color:rgba(255,255,255,.82);font-size:1em;font-weight:600;line-height:1.2;display:flex;align-items:center;justify-content:center}' +
+            B + '.lmx-snav .open--search,' + B + '.lmx-snav .lmx-snav__bm{padding:.5em .7em !important}' +
+            B + '.lmx-snav .head__action svg{width:1.25em !important;height:1.25em !important}' +
+            B + '.lmx-snav .lmx-snav__i.on{color:#fff}' +
+            B + '.lmx-snav .lmx-snav__i.on:after{content:"";position:absolute;left:50%;bottom:.15em;width:.3em;height:.3em;margin-left:-.15em;border-radius:50%;background:#fff}' +
+            B + '.lmx-snav .head__action{position:relative}' +
+            B + '.lmx-snav .head__action.focus{background:#fff !important;color:#0b0b0d !important}' +
+            B + '.lmx-snav .head__action.focus:after{background:#0b0b0d !important}' +
+            B + '.head__time{background:' + P + ';border:' + BR + ';border-radius:2em;padding:.45em 1em !important;margin-left:.6em}' +
+            B + '.head__time-now{font-size:1.25em !important;font-weight:700;line-height:1}' +
+            B + '.head__actions .head__action{opacity:.85}' +
+            B + '.head__logo-icon{display:block !important}' +
+            // афіша: логотип замість назви, біла «пігулка» Дивитися і «+ | i»
+            B + '.lmx-hero__title.lmx-hasimg{font-size:1em !important;line-height:0 !important;margin-bottom:.9em !important}' +
+            B + '.lmx-slogo{display:block;max-width:24em;max-height:7.5em;width:auto;height:auto;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 .15em .6em rgba(0,0,0,.6))}' +
+            B + '.lmx-hero__title:not(.lmx-hasimg){font-weight:800 !important;text-transform:none !important;letter-spacing:-.01em}' +
+            B + '.lmx-sacts{display:flex !important;align-items:center !important;gap:.7em;margin-top:1.2em !important}' +
+            B + '.lmx-sacts .lmx-hero__btn{background:#fff !important;color:#0b0b0d !important;border-radius:2em !important;padding:.75em 1.6em !important;font-weight:800 !important;text-transform:uppercase;letter-spacing:.04em;font-size:.9em !important}' +
+            B + '.lmx-spill{display:inline-flex;align-items:center;border-radius:2em;border:1px solid rgba(255,255,255,.28);background:rgba(20,20,24,.55);padding:.55em 1em;font-weight:700;color:#fff}' +
+            B + '.lmx-spill .lmx-hero__circ{background:none !important;border:0 !important;width:auto !important;height:auto !important;font-size:1.15em;line-height:1;padding:0 .15em;cursor:pointer}' +
+            B + '.lmx-spill>i{display:block;width:1px;height:1.1em;background:rgba(255,255,255,.3);margin:0 .75em}' +
+            B + '.head__body{display:flex !important}' +
+            B + '.head__actions{margin-left:auto !important}' +
+            B + '.lmx-hero__tag{background:none !important;border:1px solid rgba(255,255,255,.35) !important;color:#fff !important;border-radius:2em !important;padding:.15em .7em !important;font-size:.8em !important}' +
+            B + '.lmx-spill .lmx-hero__circ{font-size:1.5em !important;font-weight:400;border-radius:0 !important;box-shadow:none !important}' +
+            // смуга сервісів під афішею: одна темна панель, широкі плитки з білими логотипами
+            B + '.items-line.lmx-sstrip{background:rgba(26,28,33,.92);border:1px solid rgba(255,255,255,.07);border-radius:1.2em;margin:0 1.5em 1.5em !important;padding:.9em 0 .4em}' +
+            B + '.items-line.lmx-sstrip .items-line__head{display:none !important}' +
+            'html ' + B + '.card.card--lmxstudio:not(#lmx-s){width:8.8em !important;margin-right:.55em !important}' +
+            'html ' + B + '.card.card--lmxstudio:not(#lmx-s) .card__view{background:#2b2d33 !important;border:0 !important;border-radius:.8em !important;box-shadow:none !important;height:4.6em !important;padding:0 !important;justify-content:center !important}' +
+            'html ' + B + '.items-line.lmx-sstrip .scroll__body{padding-left:1.2em}' +
+            // афіша нижча, ніж у «Кіно», щоб під нею одразу було видно смугу сервісів
+            'html ' + B + '.card--lmxhero:not(#lmx-s) .card__view{height:58vh !important}' +
+            B + '.card--lmxhero .lmx-hero__text{bottom:3.6em !important}' +
+            B + '.card--lmxstudio.focus .card__view{background:#3a3d45 !important;box-shadow:0 0 0 .2em #fff !important}' +
+            B + '.card__view img.lmx-swl{position:absolute !important;left:12% !important;top:24% !important;width:76% !important;height:52% !important;object-fit:contain !important;filter:brightness(0) invert(1);opacity:.95 !important}' +
+            B + '.lmx-swn{color:#fff !important;font-weight:800 !important;letter-spacing:.01em;font-size:.85em !important;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}' +
+            B + '.lmx-sgh{display:flex;align-items:center;justify-content:space-between;padding:.6em .4em 1.4em;width:100%}' +
+            B + '.lmx-sgh__l,' + B + '.lmx-sgh__r{display:flex;align-items:center}' +
+            B + '.lmx-sgh__logo{margin-right:1.4em}' +
+            B + '.lmx-sgh__logo img{display:block;height:2.6em;max-width:12em;object-fit:contain;filter:brightness(0) invert(1)}' +
+            B + '.lmx-sgh__logo span{font-size:2em;font-weight:800;color:#fff}' +
+            B + '.lmx-sgh__tg{display:flex;padding:.25em;border-radius:2em;background:' + P + ';border:' + BR + '}' +
+            B + '.lmx-sgb{position:relative;display:flex;align-items:center;padding:.5em 1.1em;border-radius:2em;color:rgba(255,255,255,.8);font-weight:600;font-size:.95em;line-height:1.2;white-space:nowrap}' +
+            B + '.lmx-sgh__tg .lmx-sgb.on{background:#fff;color:#0b0b0d}' +
+            B + '.lmx-sgh__r .lmx-sgb{background:' + P + ';border:' + BR + ';margin-left:.6em}' +
+            B + '.lmx-sgb--dd i{display:inline-block;width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-.25em 0 0 .7em;opacity:.7}' +
+            B + '.lmx-sgb--s b{display:inline-block;width:.4em;height:.4em;border-radius:50%;background:#fff;margin-right:.6em}' +
+            B + '.lmx-sgb--x{padding:.5em .8em !important;font-size:1.05em}' +
+            B + '.lmx-sgb.focus{background:#fff !important;color:#0b0b0d !important;border-color:#fff !important}' +
+            B + '.lmx-sgb.focus.lmx-sgb--s b{background:#0b0b0d}' +
+            // сітка каталогу: 7 постерів у ряд, чисті постери без підписів поверх
+            B + '.lmx-sgh~.mapping--grid>.card{width:14.2857% !important}' +
+            B + '.lmx-sgh~.mapping--grid>.card .lmx-cin{display:none !important}' +
+            B + '.lmx-sgh~.mapping--grid>.card .card__view{border-radius:.7em !important}' +
+            B + '.lmx-spill__i{display:inline-flex;width:1.25em;height:1.25em;border:1.5px solid #fff;border-radius:50%;align-items:center;justify-content:center;font-size:.75em;font-style:normal}}';
+    }
     function applyThemeClass() {
         safe(loadThemeFont);
-        if (document.body && document.body.classList) { document.body.classList.toggle('lmx-hbo', themeBase() === 'hbo'); document.body.classList.toggle('lmx-prem', themeBase() === 'prem'); document.body.classList.toggle('lmx-apple', getStr('lmx_theme', 'default') === 'apple'); var tvp = false; try { tvp = !!(Lampa.Platform.tv && Lampa.Platform.tv()); } catch (e) {} document.body.classList.toggle('lmx-tvperf', tvp); }   // lmx-tvperf: телевізор — важке розмиття «Скла» замінюємо дешевшими прийомами (вигляд той самий)
+        if (document.body && document.body.classList) { document.body.classList.toggle('lmx-hbo', themeBase() === 'hbo'); document.body.classList.toggle('lmx-prem', themeBase() === 'prem'); document.body.classList.toggle('lmx-studio', studioOn()); document.body.classList.toggle('lmx-apple', getStr('lmx_theme', 'default') === 'apple'); var tvp = false; try { tvp = !!(Lampa.Platform.tv && Lampa.Platform.tv()); } catch (e) {} document.body.classList.toggle('lmx-tvperf', tvp); }   // lmx-tvperf: телевізор — важке розмиття «Скла» замінюємо дешевшими прийомами (вигляд той самий)
     }
     // Тема читається зі сховища один раз на старті, а значення може змінитись згодом (синхронізація профілю/хмари підтягує інше після запуску):
     // тоді галочка в меню «Тема» показує одне, а екран лишається в іншій темі. Стежимо: розбіжність — перезапуск (не частіше за раз на 20 с)
@@ -3786,13 +4057,15 @@
         safe(function () { if (document.body) document.body.classList.toggle('lmx-nogap', !flexGapOk()); });
         safe(applyThemeClass);
         safe(themeWatch);
+        safe(studioNav);
+        if (!applyStyle.snav) { applyStyle.snav = 1; safe(function () { Lampa.Listener.follow('activity', function (e) { if (e && e.type === 'start') { safe(studioNav); safe(function () { sgHeader(e.object); }); } }); }); }
         var s = document.getElementById('lmx-css');
         if (!s) {
             s = document.createElement('style');
             s.id = 'lmx-css';
             document.head.appendChild(s);
         }
-        s.textContent = buildCss() + themeCss() + premCss() + appleCss() + detailCss() + detailCss('body.lmx-ph ') + phoneCss() + miniCss() + heroPhoneCss() + nogapCss() + timetableCss() + journalCss() + menuFitCss() + textCss();
+        s.textContent = buildCss() + themeCss() + premCss() + studioCss() + appleCss() + detailCss() + detailCss('body.lmx-ph ') + phoneCss() + miniCss() + heroPhoneCss() + nogapCss() + timetableCss() + journalCss() + menuFitCss() + textCss();
     }
 
     // ===== Пошук даних картки (кілька способів, бо внутрішності Lampa різняться між версіями) =====
@@ -6909,7 +7182,7 @@
     // ===== Кнопка теми в шапці (біля пошуку, дзвіночка й налаштувань) =====
     function initThemeBtn() {
         if (!window.$) return;
-        var NAMES = { prem: 'Кіно', apple: 'Скло', 'default': 'Полегшена' };
+        var NAMES = { prem: 'Кіно', studio: 'Студія', apple: 'Скло', 'default': 'Полегшена' };
         function ensure() {
             var box = $('.head__actions').eq(0);
             if (!box.length || box.find('.lmx-themebtn').length) return;
@@ -7325,7 +7598,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.637';
+    var VERSION = '10.638';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {

@@ -13,7 +13,7 @@
     'use strict';
     if (window.__lmxOnline) return;
     window.__lmxOnline = true;
-    var VERSION = '4.14';
+    var VERSION = '4.15';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Watch', description: 'Екран «Онлайн»: швидкий і розумний вибір джерела, українська озвучка, зручний список серій', author: 'Irfnekf' }; } catch (e) {}
     function safe(fn) { try { return fn(); } catch (e) { try { console.error('LMX Watch', e); } catch (x) {} } }
@@ -265,11 +265,11 @@
         '@media (max-width:760px){.lmx-onl-hero{min-height:9.5em;margin-bottom:.4em}.lmx-onl-hero__w{margin-top:.5em}' + S + '.lmx-onl-bar{flex-wrap:nowrap;overflow-x:auto;gap:.5em .8em;padding:.1em 0 .5em;-webkit-overflow-scrolling:touch;scrollbar-width:none}' + S + '.lmx-onl-bar::-webkit-scrollbar{display:none}' + S + '.lmx-onl-bar .lmx-onl-g{flex:0 0 auto}' + S + '.lmx-onl-bar .lmx-onl-g__l{display:none}}';
     // Оформлення під тему, яку вибрано в LMX Pack (клас на body ставить LMX Pack: lmx-prem «Кіно», lmx-apple «Скло»; без нього — «Полегшена»)
     var THEME_CSS = (function () {
-        var K = 'body.lmx-prem ' + '.explorer.lmx-onl ', G = 'body.lmx-apple ' + '.explorer.lmx-onl ';
+        var K = 'body.lmx-prem:not(.lmx-studio) ' + '.explorer.lmx-onl ', G = 'body.lmx-apple ' + '.explorer.lmx-onl ';
         var D = '"Oswald","Inter","Helvetica Neue",Arial,sans-serif', BG = '#0a0b10', GOLD = '#e9a24a';
         return '' +
             // ===== Кіно: темна плівка, Oswald, золотий акцент, прямокутні кнопки, біла рамка у фокусі =====
-            'body.lmx-prem.lmx-online .explorer.lmx-onl{background:' + BG + '}' +
+            'body.lmx-prem:not(.lmx-studio).lmx-online .explorer.lmx-onl{background:' + BG + '}' +
             K + '.lmx-onl-hero{background:' + BG + ';border-radius:0 0 .9em .9em}' +
             K + '.lmx-onl-hero__sh{background:linear-gradient(90deg,' + BG + ' 0%,rgba(10,11,16,.82) 34%,rgba(10,11,16,.2) 70%,rgba(10,11,16,0) 100%),linear-gradient(0deg,' + BG + ' 0%,rgba(10,11,16,.55) 32%,rgba(10,11,16,0) 62%)}' +
             K + '.lmx-onl-hero__t{font-family:' + D + ';font-weight:700;letter-spacing:.01em}' +
@@ -297,12 +297,23 @@
             G + '.explorer__files-body .scroll__body > .lmx-onl-item.focus{background:rgba(255,255,255,.2) !important;box-shadow:0 0 0 .18em rgba(255,255,255,.95)}' +
             G + '.lmx-onl-g__l{opacity:.6}' +
             // ===== Полегшена: без розмиттів, трохи м'якші картки =====
-            'body.lmx-online:not(.lmx-prem):not(.lmx-apple) .explorer.lmx-onl .explorer__files-body .scroll__body > .lmx-onl-item{border-radius:1em}';
+            'body.lmx-online:not(.lmx-prem):not(.lmx-apple) .explorer.lmx-onl .explorer__files-body .scroll__body > .lmx-onl-item{border-radius:1em}' +
+            // ===== Студія: базовий вигляд (пігулки, біла головна кнопка) + шапка-картка з відступами й заокругленням, підписи фільтрів дрібними великими літерами =====
+            'body.lmx-studio.lmx-online .explorer.lmx-onl{background:#0b0c0f}' +
+            'body.lmx-studio.lmx-online .explorer.lmx-onl .explorer__files-body .scroll__body > .lmx-onl-item{border-radius:1em;background:#16181d !important;border:1px solid rgba(255,255,255,.06)}' +
+            'body.lmx-studio.lmx-online .explorer.lmx-onl .explorer__files-body .scroll__body > .lmx-onl-item.focus{background:#1d2027 !important;border-color:transparent;box-shadow:0 0 0 .2em #fff}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-hero{margin:-.6em 0 1.2em;width:100%;border-radius:1.3em;border:1px solid rgba(255,255,255,.07);background:#111317}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-hero__q{background:none;border:1px solid rgba(255,255,255,.45);padding:.05em .45em;border-radius:.35em}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-btn{background:rgba(32,34,40,.85);border:1px solid rgba(255,255,255,.14)}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-btn--main{background:#fff;color:#0b0b0d;border-color:#fff}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-g__l{text-transform:uppercase;letter-spacing:.14em;font-size:.78em;opacity:.55}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-pill,body.lmx-studio .explorer.lmx-onl .lmx-onl-opt{border-radius:2em;background:#16181d;border:1px solid rgba(255,255,255,.12)}' +
+            'body.lmx-studio .explorer.lmx-onl .lmx-onl-pill.focus,body.lmx-studio .explorer.lmx-onl .lmx-onl-opt.focus{background:#fff;color:#0b0b0d;border-color:#fff}';
     })();
     // Оформлення екрана плагіна UAKino (компонент uakino_online) під ту саму тему: лише CSS, його навігацію й логіку не чіпаємо
     var UAK_CSS = (function () {
         var U = 'body.lmx-online .uakino-online ', BG = '#0a0b10', GOLD = '#e9a24a', D = '"Oswald","Inter","Helvetica Neue",Arial,sans-serif';
-        var K = 'body.lmx-prem.lmx-online .uakino-online ', G = 'body.lmx-apple.lmx-online .uakino-online ';
+        var K = 'body.lmx-prem:not(.lmx-studio).lmx-online .uakino-online ', G = 'body.lmx-apple.lmx-online .uakino-online ';
         return '' +
             U + '.uakino-online__body{padding:0 2.4em 2.4em}' +
             // шапка як наш hero: велика назва, м'які градієнти, без окремого постера
@@ -337,7 +348,7 @@
             U + '.uakino-online__item.focus .uakino-online__thumb{box-shadow:0 0 0 .22em #fff,0 1.2em 2.4em rgba(0,0,0,.6)}' +
             U + '.uakino-online__empty{margin:1em 0;padding:3em 1em;border-radius:1.2em;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:1.1em;font-weight:600}' +
             // ===== Кіно =====
-            'body.lmx-prem.lmx-online .uakino-online{background:' + BG + '}' +
+            'body.lmx-prem:not(.lmx-studio).lmx-online .uakino-online{background:' + BG + '}' +
             K + '.uakino-online__hero-shade{background:linear-gradient(90deg,' + BG + ' 0%,rgba(10,11,16,.82) 34%,rgba(10,11,16,.2) 70%,rgba(10,11,16,0) 100%),linear-gradient(0deg,' + BG + ' 0%,rgba(10,11,16,.55) 32%,rgba(10,11,16,0) 62%)}' +
             K + '.uakino-online__head-title{font-family:' + D + ';font-weight:700;letter-spacing:.01em}' +
             K + '.uakino-online__badge{background:none;padding:0;color:' + GOLD + ';letter-spacing:.14em}' +
@@ -384,9 +395,9 @@
             // ТВ (LMX Pack ставить lmx-tvperf): розмиття під кожною карткою серії телевізор перераховує при кожному русі фокуса — вимикаємо;
             // фон за картками в «Склі» і так розмитий, тож різниці майже не видно
             'body.lmx-tvperf.lmx-apple.lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}' +
-            'body.lmx-prem.lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item{background:#14161f !important;border-color:rgba(255,255,255,.08);border-radius:1em !important}' +
-            'body.lmx-prem.lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item.focus{background:#1c1f2c !important;border-color:transparent}' +
-            'body.lmx-prem.lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item [class*="episode-number"]{background:rgba(0,0,0,.7) !important;color:' + GOLD + ' !important}';
+            'body.lmx-prem:not(.lmx-studio).lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item{background:#14161f !important;border-color:rgba(255,255,255,.08);border-radius:1em !important}' +
+            'body.lmx-prem:not(.lmx-studio).lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item.focus{background:#1c1f2c !important;border-color:transparent}' +
+            'body.lmx-prem:not(.lmx-studio).lmx-online .explorer.lmx-onl .lmx-onl-grid.lmx-onl-grid > .lmx-onl-item [class*="episode-number"]{background:rgba(0,0,0,.7) !important;color:' + GOLD + ' !important}';
     })();
     // ===== Екран «Торренти» (власне вікно Lampa): одразу наш вигляд, зайва «Сортувати» ховається, кнопка «Сезон», найкращий торент зеленим =====
     var T0 = 'body.lmx-online .explorer.lmx-tor ';
@@ -429,17 +440,17 @@
         'body.lmx-online .explorer.lmx-tor .lmx-tor-badge{display:inline-flex;align-items:center;margin-right:.6em;padding:.1em .6em;border-radius:99em;background:rgb(var(--best));color:#06210f;font-size:.74em;font-weight:800;vertical-align:.12em}' +
         'body.lmx-online .explorer.lmx-tor .explorer__files-head .simple-button{border-radius:99em}' +
         // ===== «Кіно»: темні рівні картки без заливки, тонка кольорова смужка, вузькі цифри, акцент — бурштин/фіалка =====
-        'body.lmx-online.lmx-prem .explorer.lmx-tor{--cardbg:rgba(255,255,255,.035);--cardbd:rgba(255,255,255,.05);--rad:.35em;--plate:transparent;--fbg:rgba(255,255,255,.09);--fbd:var(--acc)}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor{--acc:#e9a24a}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .lmx-tq b,body.lmx-online.lmx-prem .explorer.lmx-tor .lmx-ts b{font-family:"Oswald","Inter","Helvetica Neue",Arial,sans-serif;font-weight:600;letter-spacing:.02em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .lmx-tq i{letter-spacing:.2em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .torrent-item__details{text-transform:uppercase;letter-spacing:.08em;font-size:.7em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .torrent-item::before{width:.18em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .lmx-tchips > span{border-radius:.2em;background:rgba(255,255,255,.08);letter-spacing:.06em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .torrent-item.focus{box-shadow:inset 0 0 0 1px var(--acc),inset .3em 0 0 var(--acc)}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .torrent-item.focus::before{background:var(--acc)}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .lmx-tor-badge{border-radius:.2em;letter-spacing:.1em;text-transform:uppercase;font-size:.66em}' +
-        'body.lmx-online.lmx-prem .explorer.lmx-tor .explorer__files-head .simple-button{border-radius:.3em;text-transform:uppercase;letter-spacing:.08em;font-size:.82em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor{--cardbg:rgba(255,255,255,.035);--cardbd:rgba(255,255,255,.05);--rad:.35em;--plate:transparent;--fbg:rgba(255,255,255,.09);--fbd:var(--acc)}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor{--acc:#e9a24a}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .lmx-tq b,body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .lmx-ts b{font-family:"Oswald","Inter","Helvetica Neue",Arial,sans-serif;font-weight:600;letter-spacing:.02em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .lmx-tq i{letter-spacing:.2em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .torrent-item__details{text-transform:uppercase;letter-spacing:.08em;font-size:.7em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .torrent-item::before{width:.18em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .lmx-tchips > span{border-radius:.2em;background:rgba(255,255,255,.08);letter-spacing:.06em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .torrent-item.focus{box-shadow:inset 0 0 0 1px var(--acc),inset .3em 0 0 var(--acc)}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .torrent-item.focus::before{background:var(--acc)}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .lmx-tor-badge{border-radius:.2em;letter-spacing:.1em;text-transform:uppercase;font-size:.66em}' +
+        'body.lmx-online.lmx-prem:not(.lmx-studio) .explorer.lmx-tor .explorer__files-head .simple-button{border-radius:.3em;text-transform:uppercase;letter-spacing:.08em;font-size:.82em}' +
         // ===== «Скло»: напівпрозорі панелі з світлою гранню зверху, великі заокруглення, біле сяйво у фокусі =====
         'body.lmx-online.lmx-apple .explorer.lmx-tor{--cardbg:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.08));--cardbd:rgba(255,255,255,.16);--rad:1.4em;--plate:rgba(255,255,255,.12);--fbg:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.18));--fbd:rgba(255,255,255,.75)}' +
         'body.lmx-online.lmx-apple .explorer.lmx-tor .torrent-item{box-shadow:inset 0 0 0 1px var(--cardbd),inset 0 1px 0 rgba(255,255,255,.3)}' +
