@@ -1555,6 +1555,9 @@
             function finish(list) {
                 if (!list.length) return call();
                 // той самий тайтл на початку кількох рядів платформ («Яга» в HBO, Prime і AMC+) — у наступних рядах переносимо його в кінець
+                // дитяче («Щенячий патруль», «Снупі») не прибираємо — у Disney+ і Paramount+ це частина каталогу, — але й не ставимо на початок
+                var kid = function (c) { var g = c.genre_ids || []; return g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); };
+                list = list.filter(function (c) { return !kid(c); }).concat(list.filter(kid));
                 var hs = homeSeen(), dup = function (c) { return hs[c.media_type + c.id]; };
                 list = list.filter(function (c) { return !dup(c); }).concat(list.filter(dup));
                 list.slice(0, 8).forEach(function (c) { hs[c.media_type + c.id] = 1; });
