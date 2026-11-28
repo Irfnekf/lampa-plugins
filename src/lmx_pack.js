@@ -7125,6 +7125,9 @@
     }
     // ===== Стандартний дзвіночок Lampa без CUB: лише вкладка «Сповіщення» з нашими новими серіями й фільмами =====
     function noticeOn() { return String(Lampa.Storage.get('lmx_bell_mode', 'lmx') || 'lmx') === 'lmx'; }
+    // наші сповіщення тримаємо в пам'яті й підмішуємо у вкладку (не через базу Lampa: на старих телевізорах запис у неї не спрацьовував)
+    var noticeOwn = [];
+    function noticeSeen() { return jsonStore('lmx_ne_seen2', {}); }
     function noticeSetup() {
         var N = Lampa.Notice;
         if (noticeSetup.done || !N || !N.classes || !N.classes.lampa) return;
@@ -7132,27 +7135,47 @@
         // вкладки «Всі» і «CUB» ховаємо (лишаються доступні для коду Lampa, але не перебираються при побудові вкладок)
         ['all', 'cub'].forEach(function (k) { var v = N.classes[k]; if (v) safe(function () { Object.defineProperty(N.classes, k, { value: v, enumerable: false, configurable: true, writable: true }); }); });
         N.display = 'lampa';
-        if (typeof N.open === 'function') { var oo = N.open; N.open = function () { this.display = 'lampa'; return oo.apply(this, arguments); }; }
+        if (typeof N.open === 'function') {
+            var oo = N.open;
+            N.open = function () {
+                this.display = 'lampa';
+                var r = oo.apply(this, arguments);
+                // відкрили — усе наше вважаємо прочитаним
+                safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); });
+                return r;
+            };
+        }
         var L = N.classes.lampa;
         L.name = 'Сповіщення';
-        // рекламні «прем'єри» від CUB (з підписом актора) не показуємо
+        // з системних лишаємо лише корисне: без реклами CUB Premium і «прем'єр» від акторів
         var oi = L.items;
-        L.items = function () { return (oi.call(this) || []).filter(function (n) { return n && !n.author; }); };
+        L.items = function () {
+            var sys = (oi.call(this) || []).filter(function (n) {
+                if (!n || n.author) return false;
+                var tx = ''; try { tx = JSON.stringify([n.title, n.text]); } catch (e) {}
+                return !/CUB|Premium|преміум|премиум/i.test(tx);
+            });
+            return noticeOwn.concat(sys);
+        };
+        L.count = function () { var sn = noticeSeen(); return noticeOwn.filter(function (n) { return !sn[n.id]; }).length; };
     }
     function noticeFeed(arr) {
-        var L = Lampa.Notice && Lampa.Notice.classes && Lampa.Notice.classes.lampa;
-        if (!L || typeof L.push !== 'function') return;
-        (arr || []).forEach(function (e) {
-            if (neWatched(e)) return;
-            var id = 'lmx/' + (e.movie ? 'movie/' + e.id : 'tv/' + e.id + '/' + e.season + '/' + e.episode);
-            if ((L.notices || []).some(function (n) { return n.id == id; })) return;
+        noticeOwn = (arr || []).filter(function (e) { return !neWatched(e); }).map(function (e) {
             var card = {}, k;
             for (k in e.card) card[k] = e.card[k];
             card.source = 'tmdb';
-            safe(function () {
-                L.push({ id: id, from: 'lmx', title: e.name, text: e.movie ? 'Вийшов онлайн' : 'Нова серія' + (e.epname ? ': ' + e.epname : ''),
-                    labels: e.movie ? [] : ['S - <b>' + e.season + '</b>', 'E - <b>' + e.episode + '</b>'],
-                    time: Date.now(), poster: e.poster, card: card, method: e.movie ? 'movie' : 'tv' });
+            return { id: 'lmx/' + (e.movie ? 'movie/' + e.id : 'tv/' + e.id + '/' + e.season + '/' + e.episode), from: 'lmx',
+                title: e.name, text: e.movie ? 'Вийшов онлайн' : 'Нова серія' + (e.epname ? ': ' + e.epname : ''),
+                labels: e.movie ? [] : ['S - <b>' + e.season + '</b>', 'E - <b>' + e.episode + '</b>'],
+                time: Date.parse(e.date) || Date.now(), poster: e.poster, card: card, method: e.movie ? 'movie' : 'tv' };
+        });
+        // значок на дзвіночку Lampa (кількість непрочитаних)
+        safe(function () {
+            var n = Lampa.Notice.classes.lampa.count();
+            $('.head .notice--icon, .head .open--notice').each(function () {
+                var b = $(this).find('.lmx-ncnt');
+                if (!b.length) { b = $('<span class="lmx-ncnt"></span>'); $(this).css('position', 'relative').append(b); }
+                b.text(n > 9 ? '9+' : String(n)).toggle(n > 0);
             });
         });
     }
@@ -7160,7 +7183,7 @@
         if (!window.$) return;
         if (!document.getElementById('lmx-ne-css')) {
             var st = document.createElement('style'); st.id = 'lmx-ne-css';
-            st.textContent = '.lmx-nebell{position:relative}body.lmx-bell-off .lmx-nebell{display:none !important}.lmx-nebadge{position:absolute;right:-.15em;top:-.15em;min-width:1.25em;height:1.25em;padding:0 .3em;border-radius:1em;font-size:.62em;font-weight:700;line-height:1.25em;text-align:center;color:#fff;display:none}' +
+            st.textContent = '.lmx-ncnt{position:absolute;right:-.15em;top:-.15em;min-width:1.25em;height:1.25em;padding:0 .3em;border-radius:1em;background:#fff;color:#000;font-size:.62em;font-weight:800;line-height:1.25em;text-align:center;pointer-events:none}.lmx-nebell{position:relative}body.lmx-bell-off .lmx-nebell{display:none !important}.lmx-nebadge{position:absolute;right:-.15em;top:-.15em;min-width:1.25em;height:1.25em;padding:0 .3em;border-radius:1em;font-size:.62em;font-weight:700;line-height:1.25em;text-align:center;color:#fff;display:none}' +
                 '.lmx-nebell.lmx-has .lmx-nebadge{display:block}' +
                 '.lmx-nedd{position:fixed;z-index:9999;width:29em;max-width:92vw;max-height:70vh;overflow:hidden auto;background:#1c1f27;border:1px solid rgba(255,255,255,.1);border-radius:.9em;box-shadow:0 1em 3em rgba(0,0,0,.65);color:#fff;font-size:1em}' +
                 'body.lmx-apple .lmx-nedd{background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-color:rgba(255,255,255,.22);border-radius:1.3em}' +
@@ -7481,7 +7504,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.651';
+    var VERSION = '10.652';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
