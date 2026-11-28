@@ -7145,6 +7145,19 @@
                 return r;
             };
         }
+        // дзвіночок у шапці викликає збережену (прив'язану) копію open, тож наша обгортка спрацьовує не завжди —
+        // рядок вкладок прибираємо спостерігачем, щойно вікно сповіщень з'являється на екрані
+        safe(function () {
+            if (!window.MutationObserver) return;
+            new MutationObserver(function () {
+                var nt = document.querySelectorAll('.navigation-tabs'), i, hit = false;
+                for (i = 0; i < nt.length; i++) {
+                    var par = nt[i].parentNode;
+                    if (par && par.querySelector('.notice')) { par.removeChild(nt[i]); hit = true; }
+                }
+                if (hit) safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); });
+            }).observe(document.body, { childList: true, subtree: true });
+        });
         var promo = function (n) {
             if (!n || n.author) return true;
             var tx = ''; try { tx = JSON.stringify([n.title, n.text]); } catch (e) {}
@@ -7507,7 +7520,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.653';
+    var VERSION = '10.654';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
