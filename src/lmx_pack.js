@@ -7132,29 +7132,40 @@
         var N = Lampa.Notice;
         if (noticeSetup.done || !N || !N.classes || !N.classes.lampa) return;
         noticeSetup.done = 1;
-        // вкладки «Всі» і «CUB» ховаємо (лишаються доступні для коду Lampa, але не перебираються при побудові вкладок)
-        ['all', 'cub'].forEach(function (k) { var v = N.classes[k]; if (v) safe(function () { Object.defineProperty(N.classes, k, { value: v, enumerable: false, configurable: true, writable: true }); }); });
-        N.display = 'lampa';
+        // одна стрічка без вкладок «Всі / Lampa / CUB»: показуємо «Всі» (там і серії з акаунта CUB, і наші), а рядок вкладок прибираємо
+        N.display = 'all';
         if (typeof N.open === 'function') {
             var oo = N.open;
             N.open = function () {
-                this.display = 'lampa';
+                this.display = 'all';
                 var r = oo.apply(this, arguments);
+                safe(function () { $('.navigation-tabs').filter(function () { return $(this).parent().find('.notice').length > 0; }).remove(); });
                 // відкрили — усе наше вважаємо прочитаним
                 safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); });
                 return r;
             };
         }
+        var promo = function (n) {
+            if (!n || n.author) return true;
+            var tx = ''; try { tx = JSON.stringify([n.title, n.text]); } catch (e) {}
+            return /CUB|Premium|преміум|премиум/i.test(tx);
+        };
+        var A = N.classes.all;
+        if (A && typeof A.items === 'function') {
+            var oa = A.items;
+            A.items = function () {
+                var a = (oa.call(this) || []).filter(function (n) { return !promo(n); });
+                // та сама серія і від CUB, і наша — лишаємо одну (CUB)
+                var cubIds = {};
+                a.forEach(function (n) { if (n.from !== 'lmx' && n.card && n.card.id) cubIds[n.card.id] = 1; });
+                return a.filter(function (n) { return n.from !== 'lmx' || !(n.card && cubIds[n.card.id]); });
+            };
+        }
         var L = N.classes.lampa;
-        L.name = 'Сповіщення';
         // з системних лишаємо лише корисне: без реклами CUB Premium і «прем'єр» від акторів
         var oi = L.items;
         L.items = function () {
-            var sys = (oi.call(this) || []).filter(function (n) {
-                if (!n || n.author || n.from === 'lmx') return false;   // lmx — старі записи 10.651 у базі (тепер наші йдуть з пам'яті)
-                var tx = ''; try { tx = JSON.stringify([n.title, n.text]); } catch (e) {}
-                return !/CUB|Premium|преміум|премиум/i.test(tx);
-            });
+            var sys = (oi.call(this) || []).filter(function (n) { return n && n.from !== 'lmx' && !promo(n); });   // lmx — старі записи 10.651 у базі
             return noticeOwn.concat(sys);
         };
         L.count = function () { var sn = noticeSeen(); return noticeOwn.filter(function (n) { return !sn[n.id]; }).length; };
@@ -7168,15 +7179,6 @@
                 title: e.name, text: e.movie ? 'Вийшов онлайн' : 'Нова серія' + (e.epname ? ': ' + e.epname : ''),
                 labels: e.movie ? [] : ['S - <b>' + e.season + '</b>', 'E - <b>' + e.episode + '</b>'],
                 time: Date.parse(e.date) || Date.now(), poster: e.poster, card: card, method: e.movie ? 'movie' : 'tv' };
-        });
-        // значок на дзвіночку Lampa (кількість непрочитаних)
-        safe(function () {
-            var n = Lampa.Notice.classes.lampa.count();
-            $('.head .notice--icon, .head .open--notice').each(function () {
-                var b = $(this).find('.lmx-ncnt');
-                if (!b.length) { b = $('<span class="lmx-ncnt"></span>'); $(this).css('position', 'relative').append(b); }
-                b.text(n > 9 ? '9+' : String(n)).toggle(n > 0);
-            });
         });
     }
     function initNewEpBell() {
@@ -7226,6 +7228,7 @@
         }
         function refresh() { safe(function () { neCollect(function (arr) { badge(neUnseen(arr.filter(function (e) { return !neWatched(e); })).length); if (noticeOn()) { noticeSetup(); noticeFeed(arr); } }); }); }
         setTimeout(refresh, 15000);
+        if (noticeOn()) safe(noticeSetup);
         var dd = null;
         function closeDD(back, dir) {
             if (!dd) return;
@@ -7504,7 +7507,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.652';
+    var VERSION = '10.653';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
