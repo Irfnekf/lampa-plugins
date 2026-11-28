@@ -1745,7 +1745,7 @@
                 if (typeof self.append !== 'function') GROUP = cats.length;
                 startFirst();
                 // афіша: для аніме й дорам — своя, для платформ — тренди платформи; якщо довго вантажиться (4 с), сторінка будується без неї
-                function gotHero(l) { if (heroDone) return; heroDone = true; heroL = l; safe(function () { heroL.forEach(function (m) { heroPreload(imgUrl(m.backdrop_path, 'w1280')); }); }); tryBuild(); }
+                function gotHero(l) { if (heroDone) return; heroDone = true; heroL = heroUnseen(l || []); safe(function () { heroL.forEach(function (m) { heroPreload(imgUrl(m.backdrop_path, 'w1280')); }); }); tryBuild(); }
                 var heroT = setTimeout(function () { if (!heroDone) { heroDone = true; tryBuild(); } }, (isAn || ALT_SVC[id]) ? 9000 : 4000);
                 if (id === 'mood') { clearTimeout(heroT); heroDone = true; tryBuild(); return this.render(); }
                 try { (isAn ? animeHeroList(SVC[id].hero, gotHero) : svcHeroList(id, gotHero)); } catch (e) { clearTimeout(heroT); heroDone = true; tryBuild(); }
@@ -2068,6 +2068,17 @@
             } catch (e) {}
         });
     }
+    // карусель: без того, що вже переглянуто (позначка «Переглянуто» або фільм, досмотрений до кінця)
+    function heroUnseen(list) {
+        var hv = {}; try { hv = favIds('viewed'); } catch (e) {}
+        return (list || []).filter(function (m) {
+            if (!m || !m.id) return false;
+            var tv = m.media_type === 'tv' || (!m.title && m.name);
+            if (hv[(tv ? 'tv' : 'movie') + m.id]) return false;
+            if (!tv) { var w = null; try { w = watchProgress(m); } catch (e) {} if (w && w.pct >= 90) return false; }
+            return true;
+        });
+    }
     function heroItems(list) {
         return list.map(function (m, idx) {
             var it = {};
@@ -2237,6 +2248,7 @@
                 var rest = list.filter(function (m) { return !m.__tag; });
                 list = tg.concat(rest.slice(0, lim - tg.length));
                 list.sort(function (a, b) { return (b.popularity || 0) - (a.popularity || 0); });
+                list = heroUnseen(list);
                 if (!list.length) return call();
                 // зображення афіші тримаємо в пам'яті, щоб при поверненні на перший баннер не було «порожньої» картки
                 safe(function () {
@@ -7431,7 +7443,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.648';
+    var VERSION = '10.649';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
