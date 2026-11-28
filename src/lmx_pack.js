@@ -7025,7 +7025,8 @@
             var a = []; try { a = Lampa.Favorite.get({ type: t }) || []; } catch (e) {}
             a.forEach(function (c) {
                 if (!c || !c.id) return;
-                var tv = !!(c.media_type === 'tv' || c.name || c.first_air_date || c.number_of_seasons) && c.media_type !== 'movie' && !c.title;
+                // у закладках Lampa серіал часто має і name, і title — тож серіал визначаємо за media_type, датою першого ефіру чи original_name
+                var tv = c.media_type === 'tv' || (c.media_type !== 'movie' && !!(c.first_air_date || c.number_of_seasons || c.original_name || (c.name && !c.release_date)));
                 var k = (tv ? 'tv' : 'movie') + c.id;
                 if (seen[k]) return;
                 seen[k] = 1;
@@ -7430,7 +7431,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.646';
+    var VERSION = '10.647';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
