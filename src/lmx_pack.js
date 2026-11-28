@@ -1426,7 +1426,8 @@
             }, function () { fin(); });
         }
         // без дитячих серіалів («Покемон», «Дораемон»): TMDB позначає їх жанром «Дитячий» (10762)
-        var JT = JA + '&without_genres=10762';
+        // у дорам в основі вже є without_genres — дописуємо 10762 до нього (два параметри without_genres TMDB не приймає, карусель дорам була порожня)
+        var JT = /without_genres=/.test(JA) ? JA.replace(/without_genres=([^&]*)/, 'without_genres=$1%7C10762') : JA + '&without_genres=10762';
         var recentUrl = 'discover/tv?' + JT + '&air_date.gte=' + dayStr(-30) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=1';
         var topUrl = 'discover/tv?' + JT + '&sort_by=popularity.desc&vote_count.gte=100';
         var alS = null, alN = null;
