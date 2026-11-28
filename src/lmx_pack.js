@@ -7021,8 +7021,10 @@
         neQ = [cb];
         // серіали — нові серії; фільми — вихід онлайн. Усе з «Дивлюсь», «Подобається», закладок і «Пізніше», крім переглянутого
         var seen = {}, list = [], mlist = [], hv = favIds('viewed');
-        ['look', 'like', 'book', 'wath'].forEach(function (t) {
+        // серіали з «Історії перегляду» теж: більшість серіалів дивляться без закладок, і дзвіночок про них мовчав (лише 25 останніх)
+        ['look', 'history', 'like', 'book', 'wath'].forEach(function (t) {
             var a = []; try { a = Lampa.Favorite.get({ type: t }) || []; } catch (e) {}
+            if (t === 'history') a = a.filter(function (c) { return c && !c.title && (c.name || c.first_air_date || c.media_type === 'tv'); }).slice(0, 25);
             a.forEach(function (c) {
                 if (!c || !c.id) return;
                 var tv = !!(c.media_type === 'tv' || c.name || c.first_air_date || c.number_of_seasons) && c.media_type !== 'movie' && !c.title;
@@ -7032,7 +7034,7 @@
                 if (tv) list.push(c); else if (!hv[k]) mlist.push(c);
             });
         });
-        list = list.slice(0, 30); mlist = mlist.slice(0, 30);
+        list = list.slice(0, 45); mlist = mlist.slice(0, 30);
         var lo = dayStr(-7), lo14 = dayStr(-14), hi = dayStr(0), out = [], wait = [], qi = 0, mi = 0, left = list.length + mlist.length;
         function done() {
             neBusy = false;
@@ -7046,7 +7048,9 @@
         }
         if (!left) { neBusy = true; return done(); }
         neBusy = true;
-        function fin() { if (--left === 0) done(); }
+        // якщо якийсь запит до TMDB так і не відповів — через 25 с віддаємо те, що зібрали (раніше дзвіночок міг «зависнути» до перезапуску)
+        var guard = setTimeout(function () { if (left > 0) { left = 0; done(); } }, 25000);
+        function fin() { if (left > 0 && --left === 0) { clearTimeout(guard); done(); } }
         function pump() {
             if (qi >= list.length) return;
             var c = list[qi++];
@@ -7428,7 +7432,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.644';
+    var VERSION = '10.645';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
