@@ -921,6 +921,8 @@
             if (hv && c.id && hv[((c.media_type === 'tv' || (!c.title && c.name) || c.first_air_date) ? 'tv' : 'movie') + c.id]) return false;
             if (min && c.vote_count > 2 && c.vote_average > 0 && c.vote_average < min) return false;
             if (strict && !skipText && !(c.overview && String(c.overview).trim())) return false;
+            // реслінг-шоу (WWE Raw, NXT, SmackDown) в TMDB позначені як «бойовик» і заповнювали тренди й бойовики платформ
+            if (/^(WWE|AEW)\b|\bNXT\b|SmackDown/i.test((c.original_name || '') + ' ' + (c.name || ''))) return false;
             return true;
         });
     }
@@ -943,13 +945,16 @@
     // Типовий набір рядів платформи: серіали й фільми за жанрами, країнами та рейтингом (усе в межах каталогу самої платформи)
     function provSvc(id, own, compact) {
         var P = prov(id), V = '&sort_by=popularity.desc&vote_count.gte=';
-        function tv(t, q, vc) { return { t: t, k: 'tv', q: P + q + V + (vc || 100) }; }
-        function mv(t, q, vc) { return { t: t, k: 'movie', q: P + q + V + (vc || 100) }; }
+        // серіали платформи — без дитячих («Губка Боб», «Щенячий патруль») і без аніме (для нього окремий каталог і ряд «Аніме й анімація»)
+        var NK = '&without_genres=10762', TF = P + NK + '&without_keywords=210024';
+        function tv(t, q, vc) { return { t: t, k: 'tv', q: (/with_genres=16/.test(q) ? P + NK : TF) + q + V + (vc || 100) }; }
+        // жанрові ряди фільмів — без мультфільмів («Шрек» у «Комедіях», «Кораліна» в «Жахах»); для них є «Анімація» і «Для всієї сім’ї»
+        function mv(t, q, vc) { return { t: t, k: 'movie', q: P + (/with_genres=(16|10751)/.test(q) ? '' : '&without_genres=16') + q + V + (vc || 100) }; }
         var rows = own.slice();
         if (compact) {
             rows.push(tv('Драми', '&with_genres=18', 50), tv('Кримінал і трилери', '&with_genres=80' + PIPE + '9648', 50), tv('Фантастика й фентезі', '&with_genres=10765', 50),
                 mv('Жахи', '&with_genres=27', 30), mv('Трилери', '&with_genres=53', 30), mv('Драми (фільми)', '&with_genres=18', 30));
-            return { mf: P, tf: P, extra: rows };
+            return { mf: P, tf: TF, extra: rows };
         }
         rows.push(
             tv('Фантастика й фентезі', '&with_genres=10765'), tv('Кримінал і трилери', '&with_genres=80' + PIPE + '9648'),
@@ -957,7 +962,7 @@
             tv('Реаліті', '&with_genres=10764', 20), tv('Аніме й анімація', '&with_genres=16', 30), tv('Документальні серіали', '&with_genres=99', 20),
             tv('Корейські серіали', '&with_origin_country=KR', 20), tv('Британські серіали', '&with_origin_country=GB', 30),
             tv('Іспанські серіали', '&with_origin_country=ES', 20), tv('Скандинавські серіали', '&with_origin_country=SE' + PIPE + 'NO' + PIPE + 'DK' + PIPE + 'FI', 20),
-            { t: 'Найкращі фільми', k: 'movie', q: P + '&vote_average.gte=7.3&vote_count.gte=800&sort_by=vote_average.desc' },
+            { t: 'Найкращі фільми', k: 'movie', q: P + '&without_genres=10751&vote_average.gte=7.3&vote_count.gte=800&sort_by=vote_average.desc' },
             mv('Бойовики', '&with_genres=28'), mv('Комедії (фільми)', '&with_genres=35'), mv('Фантастика', '&with_genres=878'),
             mv('Жахи', '&with_genres=27'), mv('Драми (фільми)', '&with_genres=18'), mv('Трилери', '&with_genres=53'),
             mv('Кримінал', '&with_genres=80'), mv('Детективи', '&with_genres=9648'), mv('Романтика', '&with_genres=10749'),
@@ -965,7 +970,7 @@
             mv('Анімація', '&with_genres=16'), mv('Документальні фільми', '&with_genres=99', 20),
             { t: 'Класика (до 2000 року)', k: 'movie', q: P + '&primary_release_date.lte=1999-12-31&vote_count.gte=500&sort_by=vote_average.desc' }
         );
-        return { mf: P, tf: P, extra: rows };
+        return { mf: P, tf: TF, extra: rows };
     }
     var SVC = {
         // Українське: фільми й серіали, зняті в Україні (за країною виробництва)
@@ -1112,8 +1117,9 @@
     function moodCats() {
         var out = [], reg = market() ? '&region=UA' : '';
         MOODS.forEach(function (x) {
-            out.push({ title: x[1] + ': фільми', kind: 'movie', min: 10, url: 'discover/movie?with_genres=' + x[2] + '&vote_count.gte=300&sort_by=popularity.desc' + reg });
-            if (TV_MOODS[x[0]]) out.push({ title: x[1] + ': серіали', kind: 'tv', min: 10, url: 'discover/tv?with_genres=' + TV_MOODS[x[0]] + '&vote_count.gte=150&sort_by=popularity.desc' });
+            // без мультфільмів і аніме («Кораліна» в «Моторошно», «Твоє ім'я» в «Романтиці»); «Розслабитись» лишає сімейне кіно, але без анімації
+            out.push({ title: x[1] + ': фільми', kind: 'movie', min: 10, url: 'discover/movie?with_genres=' + x[2] + '&without_genres=16&vote_count.gte=300&sort_by=popularity.desc' + reg });
+            if (TV_MOODS[x[0]]) out.push({ title: x[1] + ': серіали', kind: 'tv', min: 10, url: 'discover/tv?with_genres=' + TV_MOODS[x[0]] + '&without_genres=10762&without_keywords=210024&vote_count.gte=150&sort_by=popularity.desc' });
         });
         return out;
     }
@@ -1236,7 +1242,8 @@
     // Афіша аніме: найпопулярніше з тих, що виходять просто зараз, плюс до 4 «скоро» (серіали й фільми): 12 слайдів
     // Аніме без українського перекладу в TMDB має назву ієрогліфами — на картці це виглядає як збій. Беремо англійську назву з перекладів TMDB
     // (кеш на 30 днів); якщо й англійської немає — картку прибираємо. Не більше 24 запитів на ряд і 5 с очікування
-    var JP_RX = /[぀-ヿ㐀-鿿]/;
+    // ієрогліфи й хангиль: назви без перекладу (японські й корейські новинки в «Скоро вийде»)
+    var JP_RX = /[぀-ヿ㐀-鿿ᄀ-ᇿ㄰-㆏가-힯]/;
     function jpCache() { if (!jpCache.c) { try { jpCache.c = Lampa.Storage.get('lmx_cache_jpen', {}) || {}; } catch (e) { jpCache.c = {}; } if (typeof jpCache.c !== 'object') jpCache.c = {}; } return jpCache.c; }
     function jpFix(list, cb) {
         var c = jpCache(), need = 0, fin = false, now = Date.now(), asked = 0;
@@ -1316,6 +1323,12 @@
         alGet(l, function (list) {
             if (!list) return cb(null);
             list = cleanResults(list, true).filter(function (m) { return m.poster_path && (m.genre_ids || []).indexOf(10762) < 0; });
+            // AniList рахує новий сезон старого серіалу як тайтл року, а TMDB показує рік першого сезону: у «Новинках цього року» стояли
+            // «Фрірен» 2023 і «Реінкарнація» 2021. Справжні новинки року — вперед, нові сезони — після них; в «Онгоїнгах» багаторічні
+            // «Детектив Конан» / One Piece — у кінець
+            var Y = new Date().getFullYear(), yr = function (m) { return parseInt(String(m.first_air_date || m.release_date || '').slice(0, 4), 10) || 0; };
+            var want = l === 'thisyear' ? function (m) { return yr(m) >= Y; } : l === 'lastyear' ? function (m) { return yr(m) === Y - 1; } : l === 'airing' ? function (m) { return yr(m) >= Y - 4; } : null;
+            if (want) list = list.filter(want).concat(list.filter(function (m) { return !want(m); }));
             jpFix(list, function (arr) { alAll[l] = arr; cb(arr); });
         });
     }
@@ -1402,9 +1415,12 @@
         var recentUrl = 'discover/tv?' + JT + '&air_date.gte=' + dayStr(-30) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=1';
         var topUrl = 'discover/tv?' + JT + '&sort_by=popularity.desc&vote_count.gte=100';
         var alS = null, alN = null;
-        left += 2;
-        alGet('season', function (l) { alS = l; fin(); });
-        alGet('next', function (l) { alN = l; fin(); });
+        // AniList — лише для аніме; у дорам карусель раніше брала аніме-сезон («Кіберпанк», «Чорна конюшина») з AniList
+        if (/with_genres=16/.test(JA)) {
+            left += 2;
+            alGet('season', function (l) { alS = l; fin(); });
+            alGet('next', function (l) { alN = l; fin(); });
+        }
         get(recentUrl, 'tv', recent, 1);
         get(recentUrl, 'tv', recent, 2);
         get(topUrl, 'tv', top, 1);
@@ -1417,7 +1433,19 @@
     // Ряд аніме й дорам на головній: «Популярне зараз» — серіали й фільми за індексом популярності TMDB (він рахується за свіжою активністю)
     function popularCall(row, key) {
         return function (call) {
-            var base = SVC[key].hero, left = 3, parts = [];
+            // аніме: «Зараз дивляться» з AniList (раніше — «Покемон», «Наруто», «Дораемон» за популярністю TMDB за весь час)
+            if (key === 'anime') {
+                var once = false, tm = setTimeout(function () { if (once) return; once = true; tmdb(); }, 6000);
+                alBuild('trend', function (arr) {
+                    if (once) return; once = true; clearTimeout(tm);
+                    if (!arr || arr.length < 8) return tmdb();
+                    call({ title: row.title, results: arr.slice(0, 20), url: 'lmx://al/trend', source: 'tmdb', page: 1, more: true, total_pages: Math.max(1, Math.ceil(arr.length / 20)) });
+                });
+                return;
+            }
+            tmdb();
+            function tmdb() {
+            var base = SVC[key].hero + (key === 'anime' ? '&without_genres=10762' : ''), left = 3, parts = [];
             var tvUrl = 'discover/tv?' + base + '&sort_by=popularity.desc&vote_count.gte=50';
             var mvUrl = 'discover/movie?' + base + '&sort_by=popularity.desc&vote_count.gte=100';
             function fin() {
@@ -1435,6 +1463,7 @@
                     fin();
                 }, function () { parts[i] = []; fin(); });
             });
+            }
         };
     }
 
@@ -1470,6 +1499,9 @@
             alt(j, url);
         }, fail);
     }
+    // спільний для рядів платформ на головній список того, що вже стоїть на початку якогось ряду (оновлюється з кожним відкриттям головної)
+    var homeSeenS = { t: 0, s: {} };
+    function homeSeen() { var n = Date.now(); if (n - homeSeenS.t > 90000) homeSeenS.s = {}; homeSeenS.t = n; return homeSeenS.s; }
     function serviceCall(row, key) {
         return function (call) {
             var cats = svcCats(key, true);
@@ -1522,6 +1554,10 @@
             });
             function finish(list) {
                 if (!list.length) return call();
+                // той самий тайтл на початку кількох рядів платформ («Яга» в HBO, Prime і AMC+) — у наступних рядах переносимо його в кінець
+                var hs = homeSeen(), dup = function (c) { return hs[c.media_type + c.id]; };
+                list = list.filter(function (c) { return !dup(c); }).concat(list.filter(dup));
+                list.slice(0, 8).forEach(function (c) { hs[c.media_type + c.id] = 1; });
                 call({ title: row.title, results: list, url: moreUrl || cats[1].url, source: 'tmdb', page: 1, more: true, total_pages: 2 });
             }
         };
@@ -1539,7 +1575,7 @@
                 this.activity.loader(true);
                 var cats = id === 'mood' ? moodCats() : svcCats(id), isAn = !!(SVC[id] && SVC[id].hero), heroL = null, heroDone = false;
                 var svcName = (SERVICES.filter(function (x) { return x[0] === id; })[0] || [])[1] || '';
-                var heroTitle = isAn ? (id === 'dorama' ? 'Дорами' : 'Аніме') + ': у топі та скоро' : svcName + ': у тренді';
+                var heroTitle = isAn ? (id === 'dorama' ? 'Дорами' : 'Аніме') + ': у тренді' : svcName + ': у тренді';
                 var cache = svcCache[id];
                 if (!cache || Date.now() - cache.t > 300000) cache = svcCache[id] = { t: Date.now(), res: [] };
                 var res = cache.res; res.forEach(function (r, i) { if (!r || !r.length) delete res[i]; });
@@ -1554,7 +1590,7 @@
                     // аніме: ті самі хіти («Переродження», «Реінкарнація безробітного») в «Бойовику», «Фантастиці» й «Середньовіччі» поспіль —
                     // що вже є на початку вищих рядів, переносимо в кінець ряду (ряд не порожніє, але починається з іншого)
                     var list = res[i];
-                    if (id === 'anime' && !cats[i].newep && !cats[i].recs && i > 0) {
+                    if (!cats[i].newep && !cats[i].recs && i > 0) {
                         var shown = {}, j;
                         for (j = 0; j < i; j++) if (res[j] && !cats[j].newep && !cats[j].recs) res[j].slice(0, 10).forEach(function (x) { shown[x.id] = 1; });
                         list = list.filter(function (x) { return !shown[x.id]; }).concat(list.filter(function (x) { return shown[x.id]; }));
@@ -1599,7 +1635,7 @@
                             done();
                         }
                         // аніме: назви лише ієрогліфами (немає перекладу в TMDB) — замінюємо англійськими
-                        if (id === 'anime') jpFix(out, put2); else put2(out);
+                        if (id !== 'ua') jpFix(out, put2); else put2(out);
                     }
                     var t = setTimeout(function () { if (fin) return; fin = true; res[i] = []; dbg.push({ s: id, i: i, t: cats[i].title, n: -1, ms: 15000, url: cats[i].url }); done(); }, 15000);
                     for (var ui = 0; ui < nu; ui++) for (var pg = 1; pg <= pages; pg++) (function (pg, ui) {
@@ -7327,7 +7363,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.642';
+    var VERSION = '10.643';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {

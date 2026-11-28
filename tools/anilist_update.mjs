@@ -75,7 +75,7 @@ async function main() {
     // жанри й теги
     action: await q({ p: 1, sort: ['POPULARITY_DESC'], genre: ['Action'], after: 20150000 }),
     mystery: await q({ p: 1, sort: ['POPULARITY_DESC'], genre: ['Mystery'], after: 20050000 }),
-    spy: await q({ p: 1, sort: ['POPULARITY_DESC'], tag: ['Espionage'], rank: 70, after: 19950000 }),
+    spy: await q({ p: 1, sort: ['POPULARITY_DESC'], tag: ['Espionage'], rank: 80, after: 19950000 }),
     mecha: await q({ p: 1, sort: ['POPULARITY_DESC'], genre: ['Mecha'], after: 20000000 }),
     zombie: await q({ p: 1, sort: ['POPULARITY_DESC'], tag: ['Zombie'], rank: 60, after: 19950000 }),
     survival: await q({ p: 1, sort: ['POPULARITY_DESC'], tag: ['Survival'], rank: 85, after: 20000000 }),
