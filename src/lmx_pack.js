@@ -7164,6 +7164,12 @@
                             if (!first) return;
                             Lampa.Controller.collectionSet($(box));
                             Lampa.Controller.collectionFocus(first, $(box));
+                            // вліво/вправо раніше перемикали вкладки; без них фокус стрибав униз — тепер ці кнопки закривають дзвіночок
+                            var en = Lampa.Controller.enabled();
+                            if (en && en.name === 'modal' && en.controller) {
+                                var c = en.controller, close = function () { if (typeof c.back === 'function') c.back(); else Lampa.Modal.close(); };
+                                c.left = close; c.right = close;
+                            }
                         });
                     }, 60);
                 }
@@ -7532,7 +7538,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.655';
+    var VERSION = '10.656';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
