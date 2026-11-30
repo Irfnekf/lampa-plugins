@@ -11,7 +11,7 @@
     'use strict';
     if (window.__lmxAnitube4) return;
     window.__lmxAnitube4 = true;
-    var VERSION = '5.59';
+    var VERSION = '5.60';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX UA', description: 'Українська озвучка: Anitube, AnimeON, Mikai, Unimay (аніме) та Eneyida, UAFlix (фільми й серіали), BambooUA (дорами)', author: 'Irfnekf' }; } catch (e) {}
 
@@ -1005,6 +1005,28 @@
   }
 
   var hostTokens = {};
+  // Aladin: список фільмів і серій віддає, а відео (крок до сервера Alloha) з кінця листопада 2026 не запускається.
+  // Раз на 3 години пробуємо отримати відео відомого фільму («Залізна людина»); поки не виходить — Aladin у списку джерел не показуємо,
+  // а щойно запрацює — повернеться сам
+  var alSt = { ok: null, t: 0, busy: false };
+  try { var al0 = Lampa.Storage.get('lmx_aladin_st', null); if (typeof al0 === 'string') al0 = JSON.parse(al0); if (al0 && al0.t) { alSt.ok = !!al0.ok; alSt.t = al0.t; } } catch (e) {}
+  function alProbe(base) {
+    if (!base || alSt.busy || (alSt.t && Date.now() - alSt.t < 3 * 3600000)) return;
+    alSt.busy = true;
+    var fin = function (ok) {
+      alSt.busy = false; alSt.ok = ok; alSt.t = Date.now();
+      try { Lampa.Storage.set('lmx_aladin_st', { ok: ok, t: alSt.t }); } catch (e) {}
+    };
+    var get = function (url, done) {
+      try { var n = new Lampa.Reguest(); n.timeout(15000); n.silent(account(url), function (j) { done(j); }, function () { done(null); }); } catch (e) { done(null); }
+    };
+    get(base + '/lite/aladin?id=1726&imdb_id=tt0371746&kinopoisk_id=&title=Iron%20Man&original_title=Iron%20Man&serial=0&year=2008&original_language=en&source=tmdb&rjson=true', function (j) {
+      var e = j && j.data && j.data[0];
+      if (!e || !e.url) return fin(false);
+      get(e.url, function (v) { fin(!!(v && (v.url || (v.quality && typeof v.quality === 'object')))); });
+    });
+  }
+  function alOk(base) { alProbe(base); return alSt.ok !== false; }
   function account(url) {
     url = url + '';
     if (url.indexOf('account_email=') == -1) {
@@ -1594,7 +1616,7 @@
                   for (var oi = json.length - 1; oi >= 0; oi--) if (json[oi] && String(json[oi].url || '').indexOf(ob) === 0) json.splice(oi, 1);
                   ph = null;
                 }
-                if (ph && !json.some(function (j) { return j && j.balanser === 'aladin'; }))
+                if (ph && alOk(window.__lmxOra) && !json.some(function (j) { return j && j.balanser === 'aladin'; }))
                   json.push({ name: 'Aladin', url: String(ph.url).replace('/lite/phantom', '/lite/aladin'), balanser: 'aladin', show: true });
                 // Mirage (на базі Alloha) — до 4K
                 if (ph && !json.some(function (j) { return j && j.balanser === 'mirage'; }))
