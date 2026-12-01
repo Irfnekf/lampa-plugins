@@ -208,7 +208,7 @@
         { name: 'LmxRecsBy2',      title: 'Бо ви лайкнули… (2)', custom: function () { return recsByCall(1); }, index: 23 },
         { name: 'LmxLater',        title: 'Переглянути пізніше', custom: laterCall, index: 19 },
         { name: 'LmxWait',         title: 'Чекаю', custom: waitCall, index: 24 },
-        { name: 'LmxSeasonMv',     title: 'Сезонна добірка', custom: function () { return seasonCall(); }, index: 25 }
+        { name: 'LmxSeasonMv',     title: 'Тематичний ряд (за сезоном)', custom: function () { return seasonCall(); }, index: 25 }
     ];
 
     // Максимум карток у ряду (головна й каталоги): решта — у «Ще». Менше карток — легше ТВ
@@ -903,10 +903,10 @@
     // ===== Сезонні добірки: ряд сам з'являється у свій час року і зникає після (як святкові колекції HBO Max / Disney+) =====
     // Мітки TMDB: 207317 Різдво, 1991 Санта-Клаус (мітка «Новий рік» тягнула «Хрещеного батька 2»), 3335 Хелловін, 14714 літні канікули, 7312 подорож
     var SEASONS = [
-        { from: '12-01', to: '01-07', t: 'Новорічне й різдвяне', mv: 'with_keywords=207317%7C1991', tv: 'with_keywords=207317%7C1991&without_keywords=210024' },
-        { from: '02-01', to: '02-14', t: 'Для двох', mv: 'with_genres=10749&without_genres=16%7C27', tv: 'with_genres=10749&without_genres=16&without_keywords=210024' },
-        { from: '10-15', to: '10-31', t: 'Хелловін', mv: 'with_keywords=3335', tv: 'with_keywords=3335&without_keywords=210024' },
-        { from: '06-01', to: '08-31', t: 'Літні канікули', mv: 'with_keywords=14714%7C7312&without_genres=27' }
+        { from: '12-01', to: '01-07', t: 'Тематичне: Новий рік і Різдво', mv: 'with_keywords=207317%7C1991', tv: 'with_keywords=207317%7C1991&without_keywords=210024' },
+        { from: '02-01', to: '02-14', t: 'Тематичне: День закоханих', mv: 'with_genres=10749&without_genres=16%7C27', tv: 'with_genres=10749&without_genres=16&without_keywords=210024' },
+        { from: '10-15', to: '10-31', t: 'Тематичне: Хелловін', mv: 'with_keywords=3335', tv: 'with_keywords=3335&without_keywords=210024' },
+        { from: '06-01', to: '08-31', t: 'Тематичне: Літні канікули', mv: 'with_keywords=14714%7C7312&without_genres=27' }
     ];
     function seasonNow() {
         var d = new Date(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
