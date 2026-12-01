@@ -208,8 +208,7 @@
         { name: 'LmxRecsBy2',      title: 'Бо ви лайкнули… (2)', custom: function () { return recsByCall(1); }, index: 23 },
         { name: 'LmxLater',        title: 'Переглянути пізніше', custom: laterCall, index: 19 },
         { name: 'LmxWait',         title: 'Чекаю', custom: waitCall, index: 24 },
-        { name: 'LmxSeasonMv',     title: 'Сезонна добірка: фільми', custom: function () { return seasonCall('mv'); }, index: 25 },
-        { name: 'LmxSeasonTv',     title: 'Сезонна добірка: серіали', custom: function () { return seasonCall('tv'); }, index: 26 }
+        { name: 'LmxSeasonMv',     title: 'Сезонна добірка', custom: function () { return seasonCall(); }, index: 25 }
     ];
 
     // Максимум карток у ряду (головна й каталоги): решта — у «Ще». Менше карток — легше ТВ
@@ -292,7 +291,7 @@
     }
 
     // Порядок за замовчуванням (поки користувач не змінив його сам)
-    var DEFAULT_ORDER = ['LmxHero', 'LmxStudios', 'LmxHistory', 'LmxLater', 'LmxSeasonMv', 'LmxSeasonTv', 'LmxPopularMovies', 'LmxSvc_hbo', 'LmxPopularTv', 'LmxSvc_apple', 'LmxNowPlaying',
+    var DEFAULT_ORDER = ['LmxHero', 'LmxStudios', 'LmxHistory', 'LmxLater', 'LmxSeasonMv', 'LmxPopularMovies', 'LmxSvc_hbo', 'LmxPopularTv', 'LmxSvc_apple', 'LmxNowPlaying',
         'LmxSvc_netflix', 'LmxSvc_amazon', 'LmxRecs', 'LmxRecsBy1', 'LmxRecsBy2', 'LmxSvc_disney', 'LmxSvc_paramount', 'LmxTopMovies', 'LmxUpcoming',
         'LmxSvc_sky', 'LmxSvc_amc', 'LmxSvc_hulu'];
 
@@ -904,10 +903,10 @@
     // ===== Сезонні добірки: ряд сам з'являється у свій час року і зникає після (як святкові колекції HBO Max / Disney+) =====
     // Мітки TMDB: 207317 Різдво, 1991 Санта-Клаус (мітка «Новий рік» тягнула «Хрещеного батька 2»), 3335 Хелловін, 14714 літні канікули, 7312 подорож
     var SEASONS = [
-        { from: '12-01', to: '01-07', mv: ['Новорічне кіно', 'with_keywords=207317%7C1991'], tv: ['Різдвяні серіали', 'with_keywords=207317%7C1991&without_keywords=210024'] },
-        { from: '02-01', to: '02-14', mv: ['Для двох', 'with_genres=10749&without_genres=16%7C27'] },
-        { from: '10-15', to: '10-31', mv: ['Хелловін', 'with_keywords=3335'], tv: ['Серіали на Хелловін', 'with_keywords=3335&without_keywords=210024'] },
-        { from: '06-01', to: '08-31', mv: ['Літні канікули', 'with_keywords=14714%7C7312&without_genres=27'] }
+        { from: '12-01', to: '01-07', t: 'Новорічне й різдвяне', mv: 'with_keywords=207317%7C1991', tv: 'with_keywords=207317%7C1991&without_keywords=210024' },
+        { from: '02-01', to: '02-14', t: 'Для двох', mv: 'with_genres=10749&without_genres=16%7C27', tv: 'with_genres=10749&without_genres=16&without_keywords=210024' },
+        { from: '10-15', to: '10-31', t: 'Хелловін', mv: 'with_keywords=3335', tv: 'with_keywords=3335&without_keywords=210024' },
+        { from: '06-01', to: '08-31', t: 'Літні канікули', mv: 'with_keywords=14714%7C7312&without_genres=27' }
     ];
     function seasonNow() {
         var d = new Date(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
@@ -917,19 +916,32 @@
         }
         return null;
     }
-    function seasonCall(kind) {
+    // один ряд: фільми й серіали впереміш (два фільми — серіал); «Ще» відкриває повну добірку фільмів
+    function seasonCall() {
         return function (call) {
-            var se = seasonNow(), def = se && se[kind];
-            if (!def) return call();
-            var url = 'discover/' + (kind === 'mv' ? 'movie' : 'tv') + '?' + def[1] + '&sort_by=popularity.desc&vote_count.gte=' + (kind === 'mv' ? 150 : 30);
-            tget(url, { page: 1 }, function (json) {
-                var list = cleanResults(json && json.results).filter(function (m) { return m.original_language !== 'ru'; });
-                // дитячі мультфільми («Ґрінч», «Сніговик») лишаються, але не на початку ряду
-                var kid = function (m) { var g = m.genre_ids || []; return g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); };
-                list = list.filter(function (m) { return !kid(m); }).concat(list.filter(kid));
-                if (list.length < 5) return call();
-                call({ title: def[0], results: list.slice(0, ROW_MAX), url: url, source: 'tmdb', page: 1, more: true, total_pages: Math.max((json && json.total_pages) || 1, 2) });
-            }, function () { call(); });
+            var se = seasonNow();
+            if (!se) return call();
+            var parts = { mv: null, tv: se.tv ? null : [] }, mvUrl = 'discover/movie?' + se.mv + '&sort_by=popularity.desc&vote_count.gte=150', pages = 2;
+            var kid = function (m) { var g = m.genre_ids || []; return g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); };
+            var clean = function (json, type) {
+                var l = cleanResults(json && json.results).filter(function (m) { return m.original_language !== 'ru'; });
+                l.forEach(function (m) { m.media_type = type; });
+                // дитячі мультфільми («Ґрінч») лишаються, але не на початку
+                return l.filter(function (m) { return !kid(m); }).concat(l.filter(kid));
+            };
+            function fin() {
+                if (!parts.mv || !parts.tv) return;
+                var out = [], i = 0, j = 0;
+                while (i < parts.mv.length || j < parts.tv.length) {
+                    if (i < parts.mv.length) out.push(parts.mv[i++]);
+                    if (i < parts.mv.length) out.push(parts.mv[i++]);
+                    if (j < parts.tv.length) out.push(parts.tv[j++]);
+                }
+                if (out.length < 5) return call();
+                call({ title: se.t, results: out.slice(0, ROW_MAX), url: mvUrl, source: 'tmdb', page: 1, more: true, total_pages: pages });
+            }
+            tget(mvUrl, { page: 1 }, function (json) { parts.mv = clean(json, 'movie'); pages = Math.max((json && json.total_pages) || 1, 2); fin(); }, function () { parts.mv = []; fin(); });
+            if (se.tv) tget('discover/tv?' + se.tv + '&sort_by=popularity.desc&vote_count.gte=30', { page: 1 }, function (json) { parts.tv = clean(json, 'tv'); fin(); }, function () { parts.tv = []; fin(); });
         };
     }
 
@@ -7574,7 +7586,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.658';
+    var VERSION = '10.659';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
