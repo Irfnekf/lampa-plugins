@@ -7098,11 +7098,20 @@
         // «Пізніше» й закладки — першими: раніше їх відрізало обмеження в 30 тайтлів, якщо «Дивлюсь» і «Подобається» довгі
         // (через це «Гаррі Поттер» з «Пізніше» не потрапляв у «Чекаю»). У «Чекаю» йде лише те, що ти сам відклав: «Пізніше» і закладки
         var wantK = {};
-        ['wath', 'book', 'look', 'like'].forEach(function (t) {
+        // histOnly — серіал лише з історії перегляду: для нього не шлемо сповіщень про серії (покинуте не турбує),
+        // а лише показуємо в «Чекаю» новий сезон, якщо попередній ти додивився до кінця
+        var histOnly = {};
+        ['wath', 'book', 'look', 'like', 'history'].forEach(function (t) {
             var a = []; try { a = Lampa.Favorite.get({ type: t }) || []; } catch (e) {}
+            if (t === 'history') a = a.slice(0, 40);
             a.forEach(function (c) {
                 if (!c || !c.id) return;
                 if (t === 'wath' || t === 'book') wantK[c.id] = 1;
+                if (t === 'history') {
+                    var tvh = c.media_type === 'tv' || (c.media_type !== 'movie' && !!(c.first_air_date || c.number_of_seasons || c.original_name || (c.name && !c.release_date)));
+                    if (!tvh || seen['tv' + c.id]) return;
+                    histOnly[c.id] = 1;
+                }
                 // фільм, що вийшов понад пів року тому, вже не «чекаємо» й не сповіщаємо — не витрачаємо на нього запит
                 if (!(c.media_type === 'tv' || c.first_air_date || c.number_of_seasons) && c.release_date && c.release_date < dayStr(-200)) return;
                 // у закладках Lampa серіал часто має і name, і title — тож серіал визначаємо за media_type, датою першого ефіру чи original_name
@@ -7144,14 +7153,15 @@
             load(c.id, function (j) {
                 var le = j && j.last_episode_to_air, nx = j && j.next_episode_to_air;
                 var card = j && { id: j.id, name: j.name, original_name: j.original_name, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, first_air_date: j.first_air_date, genre_ids: genreIds(j), media_type: 'tv' };
-                if (le && le.air_date && le.air_date >= lo && le.air_date <= hi) {
+                if (le && le.air_date && le.air_date >= lo && le.air_date <= hi && !histOnly[j && j.id]) {
                     out.push({ id: j.id, name: j.name || c.name, poster: j.poster_path, backdrop: j.backdrop_path, season: le.season_number, episode: le.episode_number, epname: le.name || '', date: le.air_date, card: card });
                 }
                 // ще не вийшов серіал або чекаємо прем'єру нового сезону
                 if (j && j.id) {
-                    if (!wantK[j.id]) { /* «Чекаю» — лише з «Пізніше» й закладок */ }
-                    else if (!le && (!j.first_air_date || j.first_air_date > hi) && j.status !== 'Canceled' && j.status !== 'Ended') wait.push({ date: j.first_air_date || (nx && nx.air_date) || '', card: card });
-                    else if (le && nx && nx.episode_number === 1 && nx.air_date && nx.air_date > hi) wait.push({ date: nx.air_date, season: nx.season_number, card: card });
+                    // ще не вийшов серіал — лише з «Пізніше» й закладок
+                    if (!le && wantK[j.id] && (!j.first_air_date || j.first_air_date > hi) && j.status !== 'Canceled' && j.status !== 'Ended') wait.push({ date: j.first_air_date || (nx && nx.air_date) || '', card: card });
+                    // новий сезон: якщо серіал у «Пізніше»/закладках або ти додивився останню вийшлу серію (не кинув після першої)
+                    else if (le && nx && nx.episode_number === 1 && nx.air_date && nx.air_date > hi && (wantK[j.id] || lastEpSeen(j))) wait.push({ date: nx.air_date, season: nx.season_number, card: card });
                 }
                 fin(); pump();
             });
