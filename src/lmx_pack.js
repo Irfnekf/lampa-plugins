@@ -7141,7 +7141,7 @@
                 var r = oo.apply(this, arguments);
                 safe(function () { $('.navigation-tabs').filter(function () { return $(this).parent().find('.notice').length > 0; }).remove(); });
                 // відкрили — усе наше вважаємо прочитаним
-                safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); });
+                safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); Lampa.Notice.drawCount(); });
                 return r;
             };
         }
@@ -7173,7 +7173,7 @@
                         });
                     }, 60);
                 }
-                if (hit) safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); });
+                if (hit) safe(function () { var o = {}; noticeOwn.forEach(function (n) { o[n.id] = 1; }); Lampa.Storage.set('lmx_ne_seen2', o); Lampa.Notice.drawCount(); });
             }).observe(document.body, { childList: true, subtree: true });
         });
         var promo = function (n) {
@@ -7211,6 +7211,8 @@
                 labels: e.movie ? [] : ['S - <b>' + e.season + '</b>', 'E - <b>' + e.episode + '</b>'],
                 time: Date.parse(e.date) || Date.now(), poster: e.poster, card: card, method: e.movie ? 'movie' : 'tv' };
         });
+        // червона крапка на дзвіночку: Lampa перемальовує її лише на своїх подіях, тож просимо явно після кожного збору
+        safe(function () { Lampa.Notice.drawCount(); });
     }
     function initNewEpBell() {
         if (!window.$) return;
@@ -7538,7 +7540,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.656';
+    var VERSION = '10.657';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
