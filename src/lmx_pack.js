@@ -207,7 +207,6 @@
         { name: 'LmxRecsBy1',      title: 'Бо ви лайкнули…', custom: function () { return recsByCall(0); }, index: 22 },
         { name: 'LmxRecsBy2',      title: 'Бо ви лайкнули… (2)', custom: function () { return recsByCall(1); }, index: 23 },
         { name: 'LmxLater',        title: 'Переглянути пізніше', custom: laterCall, index: 19 },
-        { name: 'LmxWait',         title: 'Чекаю', custom: waitCall, index: 24 },
         { name: 'LmxSeasonMv',     title: 'Тематичний ряд (за сезоном)', custom: function () { return seasonCall(); }, index: 25 }
     ];
 
@@ -254,6 +253,32 @@
             Lampa.Activity.push({ url: '', title: 'Під настрій', component: 'lmx_service', service_id: 'mood', page: 1 });
         });
         if (el && el[0]) el[0].classList.add('lmx-moodmenu');
+    }
+
+    // «Чекаю» — пункт лівого меню (не ряд на головній): фільми й серіали, яких ти чекаєш, з відліком днів
+    function waitMenu() {
+        if (!Lampa.Menu || !Lampa.Menu.addButton || document.querySelector('.menu__item.lmx-waitmenu')) return;
+        var ico = '<svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/></svg>';
+        var el = Lampa.Menu.addButton(ico, 'Чекаю', function () {
+            registerServicePage();
+            delete svcCache.wait;
+            Lampa.Activity.push({ url: '', title: 'Чекаю', component: 'lmx_service', service_id: 'wait', page: 1 });
+        });
+        if (el && el[0]) el[0].classList.add('lmx-waitmenu');
+    }
+    function waitCats() {
+        var pick = function (f) {
+            return function (cb) {
+                neCollect(function (out, wait) {
+                    cb((wait || []).filter(f).map(function (w) { var c = {}, k; for (k in w.card) c[k] = w.card[k]; return c; }));
+                });
+            };
+        };
+        return [
+            { title: 'Фільми', fn: pick(function (w) { return w.card.media_type === 'movie'; }), min: 1 },
+            { title: 'Нові серіали', fn: pick(function (w) { return w.card.media_type === 'tv' && !w.season; }), min: 1 },
+            { title: 'Нові сезони', fn: pick(function (w) { return w.card.media_type === 'tv' && !!w.season; }), min: 1 }
+        ];
     }
 
     var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
@@ -1640,7 +1665,7 @@
             comp.create = function () {
                 var self = this, id = object.service_id;
                 this.activity.loader(true);
-                var cats = id === 'mood' ? moodCats() : svcCats(id), isAn = !!(SVC[id] && SVC[id].hero), heroL = null, heroDone = false;
+                var cats = id === 'mood' ? moodCats() : id === 'wait' ? waitCats() : svcCats(id), isAn = !!(SVC[id] && SVC[id].hero), heroL = null, heroDone = false;
                 var svcName = (SERVICES.filter(function (x) { return x[0] === id; })[0] || [])[1] || '';
                 var heroTitle = isAn ? (id === 'dorama' ? 'Дорами' : 'Аніме') + ': у тренді' : svcName + ': у тренді';
                 var cache = svcCache[id];
@@ -1653,11 +1678,11 @@
                 // У порції ряди з'являються строго по порядку, у міру готовності; повільний ряд не втрачається, а долучається пізніше.
                 function rowData(i) {
                     // «Ще» є в кожного ряду з адресою (раніше — лише коли після фільтрів лишалось ≥18 карток, тож у багатьох рядів кнопки не було)
-                    var mt = meta[i], url = mt ? mt.url : (cats[i].url2 || cats[i].url), more = !!url && !cats[i].newep && !cats[i].mix;
+                    var mt = meta[i], url = mt ? mt.url : (cats[i].url2 || cats[i].url), more = !!url && !cats[i].newep && !cats[i].mix && !cats[i].fn;
                     // аніме: ті самі хіти («Переродження», «Реінкарнація безробітного») в «Бойовику», «Фантастиці» й «Середньовіччі» поспіль —
                     // що вже є на початку вищих рядів, переносимо в кінець ряду (ряд не порожніє, але починається з іншого)
                     var list = res[i];
-                    if (!cats[i].newep && !cats[i].recs && i > 0) {
+                    if (!cats[i].newep && !cats[i].recs && !cats[i].fn && i > 0) {
                         var shown = {}, j;
                         for (j = 0; j < i; j++) if (res[j] && !cats[j].newep && !cats[j].recs) res[j].slice(0, 10).forEach(function (x) { shown[x.id] = 1; });
                         list = list.filter(function (x) { return !shown[x.id]; }).concat(list.filter(function (x) { return shown[x.id]; }));
@@ -1669,6 +1694,7 @@
                 function fetchRow(i, done) {
                     if (res[i]) return done();
                     if (cats[i].newep) { newEpBuild(function (arr) { res[i] = arr || []; done(); }); return; }
+                    if (cats[i].fn) { cats[i].fn(function (arr) { res[i] = arr || []; done(); }); return; }
                     if (cats[i].al && !cats[i].alFail) {
                         alBuild(cats[i].al, function (arr) {
                             if (!arr || arr.length < 5) { cats[i].alFail = 1; return fetchRow(i, done); }
@@ -1795,7 +1821,7 @@
                 // афіша: для аніме й дорам — своя, для платформ — тренди платформи; якщо довго вантажиться (4 с), сторінка будується без неї
                 function gotHero(l) { if (heroDone) return; heroDone = true; heroL = heroUnseen(l || []); safe(function () { heroL.forEach(function (m) { heroPreload(imgUrl(m.backdrop_path, 'w1280')); }); }); tryBuild(); }
                 var heroT = setTimeout(function () { if (!heroDone) { heroDone = true; tryBuild(); } }, (isAn || ALT_SVC[id]) ? 9000 : 4000);
-                if (id === 'mood') { clearTimeout(heroT); heroDone = true; tryBuild(); return this.render(); }
+                if (id === 'mood' || id === 'wait') { clearTimeout(heroT); heroDone = true; tryBuild(); return this.render(); }
                 try { (isAn ? animeHeroList(SVC[id].hero, gotHero) : svcHeroList(id, gotHero)); } catch (e) { clearTimeout(heroT); heroDone = true; tryBuild(); }
                 return this.render();
             };
@@ -7624,7 +7650,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.663';
+    var VERSION = '10.664';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
@@ -8442,14 +8468,14 @@
         safe(patchBackground);
         safe(syncCi);
         safe(addSettings);
-        safe(moodMenu);
+        safe(moodMenu); safe(waitMenu);
         safe(statsMenu);
         safe(initFullExtras);
         // усе нижче не потрібне для першого кадру: розносимо в часі, щоб запуск Lampa не підвисав одним великим стрибком роботи
         safe(function () { setTimeout(function () { safe(uacWarm); }, 2200); });
         safe(function () { setTimeout(function () { safe(epsPlayer); }, 2800); });
         safe(function () { setTimeout(function () { safe(adultPages); }, 3400); });
-        safe(function () { setTimeout(function () { safe(moodMenu); safe(statsMenu); }, 2500); });
+        safe(function () { setTimeout(function () { safe(moodMenu); safe(waitMenu); safe(statsMenu); }, 2500); });
         safe(initRows);
         safe(function () { setTimeout(resolveCatalogRefs, 3000); });
         safe(function () {
