@@ -1563,6 +1563,8 @@
     }
     // спільний для рядів платформ на головній список того, що вже стоїть на початку якогось ряду (оновлюється з кожним відкриттям головної)
     var homeSeenS = { t: 0, s: {} };
+    // коли афіша головної вже зібрана: ряди з кешу відповідають швидше за неї, тож чекають її до 3 с, щоб не повторювати її початок
+    var heroReadyT = 0;
     function homeSeen() { var n = Date.now(); if (n - homeSeenS.t > 90000) homeSeenS.s = {}; homeSeenS.t = n; return homeSeenS.s; }
     function serviceCall(row, key) {
         return function (call) {
@@ -2301,6 +2303,7 @@
                 if (!list.length) return call();
                 // те, що вже в афіші, у рядах головної нижче («Популярні фільми», «Скоро вийдуть», платформи) не ставимо на початок
                 safe(function () { var hs = homeSeen(); list.forEach(function (m) { hs[typeOf(m) + m.id] = 1; }); });
+                heroReadyT = Date.now();
                 // зображення афіші тримаємо в пам'яті, щоб при поверненні на перший баннер не було «порожньої» картки
                 safe(function () {
                     // спершу легкі мініатюри (з'являються миттєво як підкладка), потім великі зображення
@@ -2713,7 +2716,9 @@
             return function (call) {
                 var urls = typeof row.urls === 'function' ? row.urls() : [row.url];
                 var best = null, i = 0;
+                var t0 = Date.now();
                 function done() {
+                    if (best && best.list.length && Date.now() - heroReadyT > 60000 && Date.now() - t0 < 3000) return setTimeout(done, 200);
                     if (best && best.list.length) {
                         // що вже стоїть на початку афіші чи іншого ряду головної — переносимо в кінець цього ряду
                         safe(function () {
