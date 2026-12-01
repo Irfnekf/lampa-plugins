@@ -916,12 +916,13 @@
         }
         return null;
     }
+    // без старого кіно (у добірці був фільм 1946 року): фільми з 1985-го («Сам удома», «Міцний горішок» лишаються), серіали з 2000-го.
     // один ряд: фільми й серіали впереміш (два фільми — серіал); «Ще» відкриває повну добірку фільмів
     function seasonCall() {
         return function (call) {
             var se = seasonNow();
             if (!se) return call();
-            var parts = { mv: null, tv: se.tv ? null : [] }, mvUrl = 'discover/movie?' + se.mv + '&sort_by=popularity.desc&vote_count.gte=150', pages = 2;
+            var parts = { mv: null, tv: se.tv ? null : [] }, mvUrl = 'discover/movie?' + se.mv + '&primary_release_date.gte=1985-01-01&sort_by=popularity.desc&vote_count.gte=150', pages = 2;
             var kid = function (m) { var g = m.genre_ids || []; return g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); };
             var clean = function (json, type) {
                 var l = cleanResults(json && json.results).filter(function (m) { return m.original_language !== 'ru'; });
@@ -941,7 +942,7 @@
                 call({ title: se.t, results: out.slice(0, ROW_MAX), url: mvUrl, source: 'tmdb', page: 1, more: true, total_pages: pages });
             }
             tget(mvUrl, { page: 1 }, function (json) { parts.mv = clean(json, 'movie'); pages = Math.max((json && json.total_pages) || 1, 2); fin(); }, function () { parts.mv = []; fin(); });
-            if (se.tv) tget('discover/tv?' + se.tv + '&sort_by=popularity.desc&vote_count.gte=30', { page: 1 }, function (json) { parts.tv = clean(json, 'tv'); fin(); }, function () { parts.tv = []; fin(); });
+            if (se.tv) tget('discover/tv?' + se.tv + '&first_air_date.gte=2000-01-01&sort_by=popularity.desc&vote_count.gte=30', { page: 1 }, function (json) { parts.tv = clean(json, 'tv'); fin(); }, function () { parts.tv = []; fin(); });
         };
     }
 
@@ -7586,7 +7587,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.659';
+    var VERSION = '10.660';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
