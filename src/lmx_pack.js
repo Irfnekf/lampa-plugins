@@ -7095,10 +7095,16 @@
     function neCollect(cb) {
         // серіали — нові серії; фільми — вихід онлайн. Усе з «Дивлюсь», «Подобається», закладок і «Пізніше», крім переглянутого
         var seen = {}, list = [], mlist = [], hv = favIds('viewed');
-        ['look', 'like', 'book', 'wath'].forEach(function (t) {
+        // «Пізніше» й закладки — першими: раніше їх відрізало обмеження в 30 тайтлів, якщо «Дивлюсь» і «Подобається» довгі
+        // (через це «Гаррі Поттер» з «Пізніше» не потрапляв у «Чекаю»). У «Чекаю» йде лише те, що ти сам відклав: «Пізніше» і закладки
+        var wantK = {};
+        ['wath', 'book', 'look', 'like'].forEach(function (t) {
             var a = []; try { a = Lampa.Favorite.get({ type: t }) || []; } catch (e) {}
             a.forEach(function (c) {
                 if (!c || !c.id) return;
+                if (t === 'wath' || t === 'book') wantK[c.id] = 1;
+                // фільм, що вийшов понад пів року тому, вже не «чекаємо» й не сповіщаємо — не витрачаємо на нього запит
+                if (!(c.media_type === 'tv' || c.first_air_date || c.number_of_seasons) && c.release_date && c.release_date < dayStr(-200)) return;
                 // у закладках Lampa серіал часто має і name, і title — тож серіал визначаємо за media_type, датою першого ефіру чи original_name
                 var tv = c.media_type === 'tv' || (c.media_type !== 'movie' && !!(c.first_air_date || c.number_of_seasons || c.original_name || (c.name && !c.release_date)));
                 var k = (tv ? 'tv' : 'movie') + c.id;
@@ -7107,7 +7113,7 @@
                 if (tv) list.push(c); else if (!hv[k]) mlist.push(c);
             });
         });
-        list = list.slice(0, 30); mlist = mlist.slice(0, 30);
+        list = list.slice(0, 45); mlist = mlist.slice(0, 40);
         // кеш на 2 години (у пам'яті й у сховищі), щоб не ганяти десятки запитів до TMDB при кожному запуску.
         // Кеш дійсний, лише поки не змінились списки: на старті Lampa закладки ще не підтягнулись із синхронізації —
         // раніше порожній результат того моменту запам'ятовувався на 2 години, і дзвіночок писав «нового немає»
@@ -7143,7 +7149,8 @@
                 }
                 // ще не вийшов серіал або чекаємо прем'єру нового сезону
                 if (j && j.id) {
-                    if (!le && (!j.first_air_date || j.first_air_date > hi) && j.status !== 'Canceled' && j.status !== 'Ended') wait.push({ date: j.first_air_date || (nx && nx.air_date) || '', card: card });
+                    if (!wantK[j.id]) { /* «Чекаю» — лише з «Пізніше» й закладок */ }
+                    else if (!le && (!j.first_air_date || j.first_air_date > hi) && j.status !== 'Canceled' && j.status !== 'Ended') wait.push({ date: j.first_air_date || (nx && nx.air_date) || '', card: card });
                     else if (le && nx && nx.episode_number === 1 && nx.air_date && nx.air_date > hi) wait.push({ date: nx.air_date, season: nx.season_number, card: card });
                 }
                 fin(); pump();
@@ -7160,7 +7167,7 @@
                     var card = { id: j.id, title: j.title || j.name, original_title: j.original_title, poster_path: j.poster_path, backdrop_path: j.backdrop_path, overview: j.overview, vote_average: j.vote_average, release_date: j.release_date, genre_ids: genreIds(j), media_type: 'movie' };
                     if (dd && dd >= lo14 && dd <= hi) out.push({ id: j.id, movie: 1, name: j.title || j.name, poster: j.poster_path, backdrop: j.backdrop_path, season: 'M', episode: 0, epname: '', date: dd, card: card });
                     // ще не вийшов онлайн (у кіно або зовсім); старі фільми без цифрової дати в TMDB не чекаємо
-                    else if ((!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; if (wd && !dd) card.__cinS = 1; wait.push({ date: wd, card: card }); }
+                    else if (wantK[j.id] && (!dd || dd > hi) && (!rd || rd >= dayStr(-150))) { var wd = dd || (rd > hi ? rd : ''); card.__wait = wd; if (!wd && rd) card.__cin = 1; if (wd && !dd) card.__cinS = 1; wait.push({ date: wd, card: card }); }
                 }
                 fin(); mpump();
             }, function () { fin(); mpump(); });
@@ -7607,7 +7614,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.662';
+    var VERSION = '10.663';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
