@@ -1620,9 +1620,9 @@
                 // дитяче («Щенячий патруль», «Снупі») не прибираємо — у Disney+ і Paramount+ це частина каталогу, — але й не ставимо на початок
                 var kid = function (c) { var g = c.genre_ids || []; return g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); };
                 list = list.filter(function (c) { return !kid(c); }).concat(list.filter(kid));
-                var hs = homeSeen(), dup = function (c) { return hs[c.media_type + c.id]; };
+                var hs = homeSeen(), dup = function (c) { return hs[typeOf(c) + c.id]; };
                 list = list.filter(function (c) { return !dup(c); }).concat(list.filter(dup));
-                list.slice(0, 8).forEach(function (c) { hs[c.media_type + c.id] = 1; });
+                list.slice(0, 8).forEach(function (c) { hs[typeOf(c) + c.id] = 1; });
                 call({ title: row.title, results: list, url: moreUrl || cats[1].url, source: 'tmdb', page: 1, more: true, total_pages: 2 });
             }
         };
@@ -2071,7 +2071,7 @@
         if (!ov && m.__tag === 'soon') ov = '';
         var ovMax = getStr('lmx_theme', 'default') === 'default' ? 120 : 190;
         if (ov.length > ovMax) ov = ov.slice(0, ovMax - 3).replace(/\s+\S*$/, '') + '…';
-        var tagHtml = m.__tag ? '<span class="lmx-hero__tag lmx-t-' + m.__tag + '">' + (m.__tag === 'soon' ? 'Скоро · ' + fmtShort(m.release_date || m.first_air_date) : m.__season ? 'Новий сезон' : 'Вже вийшов') + '</span>' : (m.__trend ? '<span class="lmx-hero__tag lmx-t-trend">' + (m.__air ? 'Виходить зараз' : 'У тренді') + '</span>' : '');
+        var tagHtml = m.__tag ? '<span class="lmx-hero__tag lmx-t-' + m.__tag + '">' + (m.__tag === 'soon' ? 'Скоро · ' + fmtShort(m.release_date || m.first_air_date) : m.__season ? 'Новий сезон' : (m.media_type === 'tv' || (!m.title && m.name) ? 'Новий серіал' : 'Прем\'єра')) + '</span>' : (m.__trend ? '<span class="lmx-hero__tag lmx-t-trend">' + (m.__air ? 'Виходить зараз' : 'У тренді') + '</span>' : '');
         var premT = themeBase() === 'prem';
         view.append('<div class="lmx-hero__shade"></div><div class="lmx-hero__text">' + (premT ? '<div class="lmx-hero__kick">' + (tagHtml || (isTv ? 'Серіал' : 'Фільм')) + '</div>' : '') + '<div class="lmx-hero__title">' +
             heroTitle(m.title || m.name) + '</div><div class="lmx-hero__meta">' +
@@ -2275,6 +2275,9 @@
                     if (m.media_type === 'person') return;
                     // в афішу потрапляють лише тайтли з українським описом (порожній або англійський — не показуємо)
                     if (!/[а-яіїєґ]/i.test(String(m.overview || ''))) return;
+                    // дитячі мультфільми й мультсеріали («Зведенята», «Чарокрай») в афішу головної не беремо
+                    var hg = m.genre_ids || [];
+                    if (hg.indexOf(10762) >= 0 || (hg.indexOf(16) >= 0 && hg.indexOf(10751) >= 0)) return;
                     if (!tag) {
                         if (!e.base) return;
                         // майбутні прем'єри — лише як «гучні» в межах вікна; решту (напр. через 50 днів) не показуємо
@@ -2296,6 +2299,8 @@
                 list.sort(function (a, b) { return (b.popularity || 0) - (a.popularity || 0); });
                 list = heroUnseen(list);
                 if (!list.length) return call();
+                // те, що вже в афіші, у рядах головної нижче («Популярні фільми», «Скоро вийдуть», платформи) не ставимо на початок
+                safe(function () { var hs = homeSeen(); list.forEach(function (m) { hs[typeOf(m) + m.id] = 1; }); });
                 // зображення афіші тримаємо в пам'яті, щоб при поверненні на перший баннер не було «порожньої» картки
                 safe(function () {
                     // спершу легкі мініатюри (з'являються миттєво як підкладка), потім великі зображення
@@ -2710,6 +2715,12 @@
                 var best = null, i = 0;
                 function done() {
                     if (best && best.list.length) {
+                        // що вже стоїть на початку афіші чи іншого ряду головної — переносимо в кінець цього ряду
+                        safe(function () {
+                            var hs = homeSeen(), dup = function (c) { return hs[typeOf(c) + c.id]; };
+                            best.list = best.list.filter(function (c) { return !dup(c); }).concat(best.list.filter(dup));
+                            best.list.slice(0, 8).forEach(function (c) { hs[typeOf(c) + c.id] = 1; });
+                        });
                         call({ title: row.title, results: best.list.slice(0, ROW_MAX), url: best.url, source: 'tmdb', page: 1, more: true, total_pages: Math.max(best.pages, 2) });
                     } else call();
                 }
@@ -2845,7 +2856,12 @@
         if (l !== null && l < 0 && l >= -7 && !seen) return { t: 'Нова серія', c: 'next' };
         var fa = dayDiff(j.first_air_date);
         var planned = j.status === 'Planned' || j.status === 'In Production' || j.status === 'Pilot';
+        // прем'єра серіалу в найближчі 2 місяці — скільки днів лишилось; далі або без дати — просто «Скоро»
+        if (fa !== null && fa > 0 && fa <= 60) return { t: fa === 1 ? 'Завтра' : 'Через ' + fa + ' дн.', c: 'soon' };
         if ((fa !== null && fa > 0) || (planned && !j.last_episode_to_air && fa === null)) return { t: 'Скоро', c: 'soon' };
+        // новий сезон уже має дату першої серії (до 30 днів)
+        var nx = j.next_episode_to_air;
+        if (nx && nx.episode_number === 1 && j.last_episode_to_air && n !== null && n > 0 && n <= 30) return { t: 'Сезон ' + nx.season_number + ' · ' + n + ' дн.', c: 'soon' };
         return null;
     }
     function movieMark(d) {
@@ -7586,7 +7602,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.661';
+    var VERSION = '10.662';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
