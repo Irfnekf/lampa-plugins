@@ -8477,7 +8477,7 @@
         safe(patchBackground);
         safe(syncCi);
         safe(addSettings);
-        safe(moodMenu); safe(waitMenu);
+        safe(moodMenu); safe(waitMenu); safe(recsListHook);
         safe(statsMenu);
         safe(initFullExtras);
         // усе нижче не потрібне для першого кадру: розносимо в часі, щоб запуск Lampa не підвисав одним великим стрибком роботи
