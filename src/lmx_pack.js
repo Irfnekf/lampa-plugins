@@ -2441,6 +2441,15 @@
                 var res = recsAll.slice((p - 1) * per, p * per).map(function (c) { var x = {}, q; for (q in c) x[q] = c[q]; return x; });
                 return ok({ results: res, page: p, total_pages: Math.max(1, Math.ceil(recsAll.length / per)), total_results: recsAll.length, source: 'tmdb' });
             }
+            // «Ще» в «Популярних серіалах»: на головній дитячі мультсеріали («Губка Боб», «Юні титани») прибрані, а на сторінці «Ще»
+            // TMDB їх віддавав (у них жанри «анімація + сімейний», а не «дитячий»), — прибираємо й тут
+            if (params && typeof params.url === 'string' && params.url.indexOf('without_genres=10767%7C10763') >= 0) {
+                var okK = ok;
+                return orig.call(this, params, function (j) {
+                    try { if (j && j.results) j.results = j.results.filter(function (m) { var g = m.genre_ids || []; return !(g.indexOf(16) >= 0 && g.indexOf(10751) >= 0); }); } catch (e) {}
+                    okK(j);
+                }, fail);
+            }
             return orig.apply(this, arguments);
         };
     }
@@ -7650,7 +7659,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.664';
+    var VERSION = '10.665';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
