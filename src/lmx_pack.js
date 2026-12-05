@@ -1327,7 +1327,8 @@
         // «Українське»: в афіші лише українською мовою, а голосів у TMDB в українських тайтлів мало — пороги нижчі (інакше лишалось 4 старі фільми)
         var ua = key === 'ua', mf = ua ? 'with_original_language=uk' : c.mf, tf = ua ? 'with_original_language=uk' : c.tf;
         var rm = 'discover/movie?' + mf + '&primary_release_date.gte=' + dayStr(-150) + '&primary_release_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 2 : 20);
-        var rt = 'discover/tv?' + tf + '&air_date.gte=' + dayStr(-60) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 2 : 20);
+        var rt = 'discover/tv?' + tf + (ua ? '' : '&first_air_date.gte=' + dayStr(-2200)) + '&air_date.gte=' + dayStr(-60) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 2 : 20);
+        // серіали в каруселі — ті, що стартували за останні 6 років: без вічних «Закону і порядку», «Сімпсонів», «Анатомії Ґрей»
         // «популярне» для добору теж свіже: фільми за 3 роки, серіали, що стартували за 6 років і виходили цього року
         // (інакше в «у тренді» потрапляли «Хрещений батько» 1972, «Гелловін» 1978, «Закон і порядок» 1990)
         var tm = 'discover/movie?' + mf + (ua ? '' : '&primary_release_date.gte=' + dayStr(-1100)) + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 20 : 100);
