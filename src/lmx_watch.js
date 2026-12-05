@@ -13,7 +13,7 @@
     'use strict';
     if (window.__lmxOnline) return;
     window.__lmxOnline = true;
-    var VERSION = '4.16';
+    var VERSION = '4.17';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Watch', description: 'Екран «Онлайн»: швидкий і розумний вибір джерела, українська озвучка, зручний список серій', author: 'Irfnekf' }; } catch (e) {}
     function safe(fn) { try { return fn(); } catch (e) { try { console.error('LMX Watch', e); } catch (x) {} } }
@@ -684,6 +684,8 @@
         for (i = last + 1; i < o.length; i++) if (ss.per[o[i]].seen < ss.per[o[i]].total) return o[i];
         return null;
     }
+    // сезон, у якому перевіряти джерела: той, що відкриється за прогресом (0 — невідомо)
+    function probeSeason(card) { var t = 0; try { var ss = seriesStats(card); t = (ss && targetSeason(ss)) || 0; } catch (e) {} try { window.__lmxProbeSn = { cid: cidKey(card), sn: t }; } catch (e) {} return t; }
     // Перемикаємо сезон через рідне меню фільтра джерела: «Сезон» → «N сезон»
     function gotoSeason(act, n) {
         var inst = instFor(act), g = inst && readSets(inst).season;
@@ -1600,6 +1602,8 @@
     function pcEntry(cid, key) {
         var m = pcGet()[cid], e = m && m.l && m.l[key];
         if (!e) return null;
+        // результат перевірки іншого сезону (додивився 1-й — тепер цікавить 2-й) не годиться
+        if ((e.sn || 0) !== (window.__lmxProbeSn && window.__lmxProbeSn.cid === cid ? window.__lmxProbeSn.sn : (e.sn || 0))) return null;
         var ttl = e.s === 'ok' ? 12 * 3600000 : e.s === 'empty' ? 1800000 : 600000;
         return Date.now() - (e.t || 0) > ttl ? null : e;
     }
@@ -1722,6 +1726,7 @@
             var cp = window.__lmxColor;
             if (cp && cp.cid === cid && Date.now() - cp.t < 120000) return;
             var items = [];
+            probeSeason(card);
             sort.forEach(function (x) {
                 if (!x || x.ghost || !x.source || !keyOf(x) || (isTorSrc(x) && !torProbe(card))) return;
                 var pc0 = pcEntry(cid, keyOf(x));
@@ -1731,7 +1736,7 @@
             if (!items.length) return;
             if (longSeries(card)) items = items.slice(0, 6);
             window.__lmxColor = { cid: cid, t: Date.now() };
-            var job = { cid: cid, url: '', urlFor: ub.urlFor, deep: true, fix: ub.fix, resolve: ub.resolve || null, headers: null, items: items, par: 3, timeout: 9000, onEach: function () {}, onEnd: function () {} };
+            var job = { cid: cid, season: probeSeason(card), url: '', urlFor: ub.urlFor, deep: true, fix: ub.fix, resolve: ub.resolve || null, headers: null, items: items, par: 3, timeout: 9000, onEach: function () {}, onEnd: function () {} };
             setTimeout(function () { try { if (!plyOn()) bgProbe(job); } catch (e) {} }, 2500);   // після того, як екран устиг показатись
         } catch (e) {}
     }
@@ -1751,6 +1756,15 @@
                 // LMX UA: серіал віддає спершу список сезонів без озвучок — заглядаємо в перший сезон, щоб знати, чи є там українська
                 if (job.deep && !deepT && net) {
                     var b0 = typeof ans === 'string' ? ans : '', m0 = b0.length < 350000 && !/"(?:voice_name|translate|translation)"\s*:/.test(b0) && !/"similar"\s*:\s*true/.test(b0) && b0.match(/videos__season[^>]*data-json='([^']+)'/);
+                    // перший сезон додивився — перевіряємо озвучки в тому сезоні, який відкриється (наступному), а не в першому:
+                    // інакше «українська є» бралось з 1-го сезону, а в 2-му її в цього джерела не було
+                    if (m0 && job.season > 1) {
+                        var rxS = /videos__season[^>]*data-json='([^']+)'/g, mS, sNum = job.season;
+                        while ((mS = rxS.exec(b0))) {
+                            var dj = mS[1].replace(/&quot;/g, '"');
+                            if (new RegExp('[?&](s|season)=' + sNum + '(&|"|$)').test(dj) || new RegExp('"(id|season)"\\s*:\\s*"?' + sNum + '\\b').test(dj)) { m0 = mS; break; }
+                        }
+                    }
                     if (m0) {
                         try {
                             var su = JSON.parse(m0[1].replace(/&quot;/g, '"')).url;
@@ -1760,7 +1774,7 @@
                     }
                 }
                 ended = true;
-                var r = bgParse(ans); r.ms = Date.now() - t1; pcPut(job.cid, it.key, r); if (r.s === 'ok') { msNote(it.key, r.ms); okNote(it.key); if (r.uv > 0) uaNote(it.key); }
+                var r = bgParse(ans); r.ms = Date.now() - t1; if (job.season) r.sn = job.season; pcPut(job.cid, it.key, r); if (r.s === 'ok') { msNote(it.key, r.ms); okNote(it.key); if (r.uv > 0) uaNote(it.key); }
                 try { job.onEach(it, r); } catch (e) {}
                 fin(); step();
             }
@@ -3648,6 +3662,7 @@
                     var items = [], cached = 0;
                     // запам'ятоване «порожньо» довіряємо, лише коли хоч одне джерело цього тайтлу має серії: якщо всі «порожні» —
                     // це, найімовірніше, була хвилинна відмова серверів, тож перевіряємо їх наново, а не показуємо «нічого не знайдено» пів години
+                    probeSeason(card);
                     var anyOkC = sort.some(function (x) { var p0 = x && keyOf(x) && pcEntry(cid, keyOf(x)); return !!(p0 && p0.s === 'ok'); });
                     sort.forEach(function (x) {
                         if (!x || x.ghost || !x.source || !keyOf(x)) return;
@@ -3667,7 +3682,7 @@
                     items.sort(function (a, b) { return pri(b) - pri(a); });
                     if (longSeries(card)) items = items.slice(0, 5);   // довгий серіал: відповіді джерел важкі — питаємо лише кількох найімовірніших
                     gs.total = items.length + cached; gs.bgDone = cached;
-                    gs.job = { cid: cid, url: pu.u, urlFor: pu.ua ? pu.ua.urlFor : null, deep: !!pu.ua, fix: pu.ua ? pu.ua.fix : null, resolve: pu.ua && pu.ua.resolve ? pu.ua.resolve : null, headers: pu.h || null, items: items.slice(0, longSeries(card) ? 5 : 40), par: longSeries(card) ? 2 : 6, timeout: pu.ua && pu.ua.resolve ? 9000 : 4500, onEach: function (it, r) {
+                    gs.job = { cid: cid, season: probeSeason(card), url: pu.u, urlFor: pu.ua ? pu.ua.urlFor : null, deep: !!pu.ua, fix: pu.ua ? pu.ua.fix : null, resolve: pu.ua && pu.ua.resolve ? pu.ua.resolve : null, headers: pu.h || null, items: items.slice(0, longSeries(card) ? 5 : 40), par: longSeries(card) ? 2 : 6, timeout: pu.ua && pu.ua.resolve ? 9000 : 4500, onEach: function (it, r) {
                         gs.bgDone++; updScan();
                         // знайшли джерело потрібної якості — відкриваємо одразу, решту дoперевіряємо у фоні для меню
                         if (r && r.s === 'ok' && !gs.early && gs.bg === 'run' && !(uaM && it.tor) && Math.max(r.q || 0, it.q || 0) >= qTarget() && (!uaM || !uaOn() || balMode() === 'quality' || r.uv > 0)) { gs.early = true; gs.bg = 'done'; }
