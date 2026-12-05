@@ -7672,7 +7672,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.669';
+    var VERSION = '10.670';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
@@ -8553,6 +8553,7 @@
             H + '.card-episode .card-episode__footer{display:none !important}' +
             'body.lmx-fxt.menu--open .lmx-fx__info{opacity:0}' +
             H + '.wrap__left{transition:background .2s}' + 'body.lmx-fxt.lmx-fxhome.menu--open .wrap__left{background:linear-gradient(90deg,#0b0c0e 70%,rgba(11,12,14,0))}' +
+            H + '.card-more{width:10em !important}' + H + '.card-more .card-more__box{height:10.7em !important}' +
             H + '.card.card--lmxhist{width:19em !important}' + H + '.card.card--lmxhist .card__view{height:10.7em !important}';
     }
     function fxLayer() {
@@ -8576,8 +8577,10 @@
         return tv ? 'Серіал' : 'Фільм';
     }
     // ряд у фокусі — рівно на верхньому краї області рядів (Lampa іноді не докручує, якщо ряд «уже видно», або після повернення зі сторінки фільму докручує до картки, ховаючи назву ряду)
+    // мишка/пульт-вказівка (Magic Remote) чи коліщатко: прокрутку не чіпаємо, інакше ряди «стрибали б» під курсором
+    var fxKeyT = 0, fxPtrT = 0;
     function fxAlign() {
-        if (!document.body.classList.contains('lmx-fxhome')) return;
+        if (!document.body.classList.contains('lmx-fxhome') || fxPtrT > fxKeyT) return;
         var sc = document.querySelector('.activity--active .scroll.layer--wheight'), body = sc && sc.querySelector('.scroll__body');
         if (!body) return;
         if (!body.__fxmo && window.MutationObserver) {
@@ -8683,6 +8686,8 @@
         document.body.classList.add('lmx-fxt');
         var st = document.createElement('style'); st.id = 'lmx-fx-css'; st.textContent = fxCss(); document.head.appendChild(st);
         safe(fxLayer); safe(fxTabs); safe(fxSync);
+        document.addEventListener('keydown', function () { fxKeyT = Date.now(); }, true);
+        ['mousemove', 'wheel', 'touchstart'].forEach(function (t) { document.addEventListener(t, function () { fxPtrT = Date.now(); }, { capture: true, passive: true }); });
         try { Lampa.Listener.follow('activity', function () { setTimeout(function () { safe(fxTabs); safe(fxSync); }, 30); }); } catch (e) {}
         setInterval(function () { safe(fxTabs); safe(fxSync); }, 1500);
         // Lampa шле hover:focus як подію без спливання — ловимо на фазі перехоплення
