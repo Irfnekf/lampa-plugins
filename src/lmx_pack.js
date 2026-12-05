@@ -7672,7 +7672,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.668';
+    var VERSION = '10.669';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
@@ -8501,13 +8501,26 @@
         } catch (e) {}
         return '';
     }
+    // Вкладки не нарощують історію: з вкладки на вкладку — заміна сторінки, «Головна» — назад на вже відкриту головну (без повторного завантаження рядів)
     function fxOpen(k) {
-        if (k === fxTabKey()) return;
-        if (k === 'main') { Lampa.Activity.push({ url: '', title: 'Головна', component: 'main', source: 'tmdb', page: 1 }); return; }
-        if (k === 'movie' || k === 'tv') { Lampa.Activity.push({ url: k, title: k === 'tv' ? 'Серіали' : 'Фільми', component: 'category', source: 'tmdb', page: 1 }); return; }
-        registerServicePage();
-        if (k === 'wait') delete svcCache.wait;
-        Lampa.Activity.push({ url: '', title: k === 'wait' ? 'Чекаю' : (k === 'anime' ? 'Аніме' : 'Дорами'), component: 'lmx_service', service_id: k, page: 1 });
+        var cur = fxTabKey();
+        if (k === cur) return;
+        var all = []; try { all = Lampa.Activity.all() || []; } catch (e) {}
+        var prev = all.length > 1 ? all[all.length - 2] : null, prevMain = !!(prev && (prev.component || (prev.activity && prev.activity.component)) === 'main');
+        var onTab = !!cur && cur !== 'main';
+        if (k === 'main') {
+            if (onTab && prevMain && Lampa.Activity.back) { Lampa.Activity.back(); return; }
+            Lampa.Activity.push({ url: '', title: 'Головна', component: 'main', source: 'tmdb', page: 1 });
+            return;
+        }
+        var obj;
+        if (k === 'movie' || k === 'tv') obj = { url: k, title: k === 'tv' ? 'Серіали' : 'Фільми', component: 'category', source: 'tmdb', page: 1 };
+        else {
+            registerServicePage();
+            if (k === 'wait') delete svcCache.wait;
+            obj = { url: '', title: k === 'wait' ? 'Чекаю' : (k === 'anime' ? 'Аніме' : 'Дорами'), component: 'lmx_service', service_id: k, page: 1 };
+        }
+        if (onTab && Lampa.Activity.replace) Lampa.Activity.replace(obj); else Lampa.Activity.push(obj);
     }
     function fxCss() {
         var B = 'body.lmx-fxt', H = 'body.lmx-fxt.lmx-fxhome ';
@@ -8537,6 +8550,9 @@
             H + '.activity--active .items-line{opacity:.45;transition:opacity .25s}' +
             H + '.activity--active .items-line.lmx-fxact{opacity:1}' +
             H + '.activity--active .items-line__title{font-size:1.25em;font-weight:800}' +
+            H + '.card-episode .card-episode__footer{display:none !important}' +
+            'body.lmx-fxt.menu--open .lmx-fx__info{opacity:0}' +
+            H + '.wrap__left{transition:background .2s}' + 'body.lmx-fxt.lmx-fxhome.menu--open .wrap__left{background:linear-gradient(90deg,#0b0c0e 70%,rgba(11,12,14,0))}' +
             H + '.card.card--lmxhist{width:19em !important}' + H + '.card.card--lmxhist .card__view{height:10.7em !important}';
     }
     function fxLayer() {
@@ -8551,7 +8567,29 @@
         if (wrap && wrap.parentNode && fx.nextSibling !== wrap) wrap.parentNode.insertBefore(fx, wrap);
         return fx;
     }
-    var fxCur = '', fxT = 0;
+    var fxCur = '', fxT = 0, fxImgT = 0;
+    function fxTag(d, tv) {
+        if (d.lmxCat) return 'Каталог';
+        if (d.lmxTag) return d.lmxTag;
+        if (d.__tag === 'soon') return 'Скоро';
+        if (d.__tag === 'new') return tv ? (d.__hype === 'season' ? 'Новий сезон' : 'Новий серіал') : 'Прем\u2019єра';
+        return tv ? 'Серіал' : 'Фільм';
+    }
+    // ряд у фокусі — рівно на верхньому краї області рядів (Lampa іноді не докручує, якщо ряд «уже видно», або після повернення зі сторінки фільму докручує до картки, ховаючи назву ряду)
+    function fxAlign() {
+        if (!document.body.classList.contains('lmx-fxhome')) return;
+        var sc = document.querySelector('.activity--active .scroll.layer--wheight'), body = sc && sc.querySelector('.scroll__body');
+        if (!body) return;
+        if (!body.__fxmo && window.MutationObserver) {
+            body.__fxmo = new MutationObserver(function () { safe(fxAlign); });
+            body.__fxmo.observe(body, { attributes: true, attributeFilter: ['style'] });
+        }
+        var f = body.querySelector('.items-line .focus'), ln = f && f.closest('.items-line');
+        if (!ln) return;
+        var y = Math.round(ln.getBoundingClientRect().top - body.getBoundingClientRect().top);
+        var m = /translate3d\([^,]*,\s*(-?[\d.]+)px/.exec(body.style.transform || ''), cur = m ? -parseFloat(m[1]) : 0;
+        if (Math.abs(cur - y) > 2) body.style.transform = 'translate3d(0px, ' + (-y) + 'px, 0px)';
+    }
     function fxShow(d, el) {
         var fx = fxLayer(), key = typeOf(d) + d.id;
         var ln = el && el.closest ? el.closest('.items-line') : null;
@@ -8563,7 +8601,7 @@
         var tv = typeOf(d) === 'tv', v = Number(d.vote_average) || 0, year = String(d.release_date || d.first_air_date || '').slice(0, 4);
         var g = GENRES[(d.genre_ids || [])[0]] || '';
         var info = fx.querySelector('.lmx-fx__info');
-        var html = '<div class="lmx-fx__tags"><span class="a">' + (d.lmxCat ? 'Каталог' : (tv ? 'Серіал' : 'Фільм')) + '</span>' + (g ? '<span>' + esc(g) + '</span>' : '') + '</div>' +
+        var html = '<div class="lmx-fx__tags"><span class="a">' + fxTag(d, tv) + '</span>' + (g ? '<span>' + esc(g) + '</span>' : '') + '</div>' +
             '<h1 class="lmx-fx__h">' + esc(d.title || d.name || '') + '</h1>' +
             '<div class="lmx-fx__m">' + (year ? '<span>' + year + '</span>' : '') + (v ? '<span style="color:' + ratingColor(v) + '">&#9733; ' + v.toFixed(1) + '</span>' : '') + '</div>' +
             (d.overview ? '<div class="lmx-fx__d">' + esc(d.overview) + '</div>' : '');
@@ -8571,14 +8609,27 @@
         clearTimeout(fxT);
         fxT = setTimeout(function () { info.innerHTML = html; info.classList.remove('off'); }, 160);
         var pic = d.backdrop_path || d.poster_path;
-        if (!pic) return;
-        var imgs = fx.querySelectorAll('.lmx-fx__img'), on = imgs[0].classList.contains('on') ? imgs[0] : imgs[1], off = on === imgs[0] ? imgs[1] : imgs[0];
-        var src = imgUrl(pic, 'w1280');
-        off.onload = function () { if (fxCur !== key) return; off.classList.add('on'); on.classList.remove('on'); };
-        off.src = src;
+        if (!pic && !d.lmxImg) return;
+        var src = d.lmxImg || imgUrl(pic, 'w1280');
+        // кадр вантажимо, коли фокус зупинився: при швидкому гортанні пультом не тягнемо десятки великих картинок
+        clearTimeout(fxImgT);
+        fxImgT = setTimeout(function () {
+            if (fxCur !== key) return;
+            var imgs = fx.querySelectorAll('.lmx-fx__img'), on = imgs[0].classList.contains('on') ? imgs[0] : imgs[1], off = on === imgs[0] ? imgs[1] : imgs[0];
+            if (on.getAttribute('src') === src) return;
+            off.onload = function () { if (fxCur !== key) return; off.classList.add('on'); on.classList.remove('on'); };
+            off.src = src;
+        }, 220);
     }
     function fxCard(el) {
         if (!fxIsHome() || !el) return;
+        if (el.classList.contains('card-episode')) {
+            // епізоди й Shots: назву серіалу беремо з підпису картки, кадр — з її картинки
+            var tt = el.querySelector('.card-episode__footer .card__title, .card__title'), ag = el.querySelector('.card-episode__footer .card__age, .card__age'), im = el.querySelector('.full-episode__img img');
+            if (!tt) return;
+            fxShow({ id: 'ep' + (im && im.src || tt.textContent), name: tt.textContent, first_air_date: ag ? ag.textContent : '', lmxTag: el.classList.contains('full-episode--shot') ? 'Shots' : 'Епізод', lmxImg: im && im.src }, el);
+            return;
+        }
         var d = el.card_data;
         if (!d || !d.id || d.lmxHero || !(d.title || d.name)) return;
         if (el.classList.contains('card--lmxstudio')) d = { id: d.id, title: d.title, lmxCat: 1 };
@@ -8586,8 +8637,10 @@
     }
     function fxSync() {
         safe(fxLayer);
-        var home = fxIsHome();
+        var home = fxIsHome(), was = document.body.classList.contains('lmx-fxhome');
         document.body.classList.toggle('lmx-fxhome', home);
+        // повернулись на головну (зі сторінки фільму, каталогу): вирівнюємо ряд у фокусі, бо Lampa відновлює прокрутку по картці, а не по ряду
+        if (home && !was) [0, 120, 400, 900].forEach(function (t) { setTimeout(function () { safe(fxAlign); }, t); });
         var k = fxTabKey(), ts = document.querySelectorAll('.lmx-fxtab');
         for (var i = 0; i < ts.length; i++) ts[i].classList.toggle('on', ts[i].getAttribute('data-k') === k);
         if (home && !fxCur) fxCard(document.querySelector('.activity--active .card.focus'));
@@ -8634,8 +8687,10 @@
         setInterval(function () { safe(fxTabs); safe(fxSync); }, 1500);
         // Lampa шле hover:focus як подію без спливання — ловимо на фазі перехоплення
         document.addEventListener('hover:focus', function (ev) {
-            var el = ev.target && ev.target.closest ? ev.target.closest('.card') : null;
-            if (el) safe(function () { fxCard(el); });
+            var el = ev.target && ev.target.closest ? ev.target.closest('.card, .card-episode') : null;
+            if (!el) return;
+            safe(function () { fxCard(el); });
+            if (document.body.classList.contains('lmx-fxhome')) { setTimeout(function () { safe(fxAlign); }, 0); setTimeout(function () { safe(fxAlign); }, 80); }
         }, true);
     }
 
