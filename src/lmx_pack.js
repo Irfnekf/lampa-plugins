@@ -1292,7 +1292,15 @@
         function uaOk(m) {
             var ov = String(m.overview || '');
             if (key === 'ua' && m && (m.original_language !== 'uk' || uaShow(m))) return false;   // «Українське» — лише українською мовою
-            return m && m.backdrop_path && m.poster_path && ov.length >= 30 && /[іїєґІЇЄҐ]/.test(ov);
+            if (!(m && m.backdrop_path && m.poster_path && ov.length >= 30 && /[іїєґІЇЄҐ]/.test(ov))) return false;
+            // у каруселі платформ — без дитячого («Щенячий патруль», «Юні титани»), реаліті й реслінгу (WWE Raw/NXT забивали Netflix),
+            // ток-шоу й новин, і без аніме (для нього окремий каталог)
+            var g = m.genre_ids || [];
+            if (g.indexOf(10762) >= 0 || (g.indexOf(16) >= 0 && g.indexOf(10751) >= 0)) return false;
+            if (g.indexOf(10764) >= 0 || g.indexOf(10767) >= 0 || g.indexOf(10763) >= 0) return false;
+            if (/^(WWE|AEW)\b|\bNXT\b|SmackDown|^Raw$/i.test((m.original_name || m.original_title || '') + '|' + (m.name || m.title || '')) || /^Raw$/i.test(m.original_name || '')) return false;
+            if (key !== 'anime' && m.original_language === 'ja' && g.indexOf(16) >= 0) return false;
+            return true;
         }
         function fin() {
             if (--left > 0) return;
@@ -1305,7 +1313,7 @@
                 });
             }
             // спершу свіже (4 фільми й 4 серіали), потім найпопулярніше за весь час, поки не наберемо heroMax()
-            take(recMv, 'movie', 4); take(recTv, 'tv', 4);
+            take(recMv, 'movie', 6); take(recTv, 'tv', 6);
             take(topTv, 'tv', 4); take(topMv, 'movie', 4);
             take(topTv, 'tv', 12); take(topMv, 'movie', 12);
             // перемішуємо фільми й серіали, щоб поспіль не йшли однакові
@@ -1320,8 +1328,10 @@
         var ua = key === 'ua', mf = ua ? 'with_original_language=uk' : c.mf, tf = ua ? 'with_original_language=uk' : c.tf;
         var rm = 'discover/movie?' + mf + '&primary_release_date.gte=' + dayStr(-150) + '&primary_release_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 2 : 20);
         var rt = 'discover/tv?' + tf + '&air_date.gte=' + dayStr(-60) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 2 : 20);
-        var tm = 'discover/movie?' + mf + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 20 : 200);
-        var tt = 'discover/tv?' + tf + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 10 : 100);
+        // «популярне» для добору теж свіже: фільми за 3 роки, серіали, що стартували за 6 років і виходили цього року
+        // (інакше в «у тренді» потрапляли «Хрещений батько» 1972, «Гелловін» 1978, «Закон і порядок» 1990)
+        var tm = 'discover/movie?' + mf + (ua ? '' : '&primary_release_date.gte=' + dayStr(-1100)) + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 20 : 100);
+        var tt = 'discover/tv?' + tf + (ua ? '' : '&first_air_date.gte=' + dayStr(-2200) + '&air_date.gte=' + dayStr(-365)) + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 10 : 50);
         get(rm, recMv, 1); get(rt, recTv, 1); get(tm, topMv, 1); get(tm, topMv, 2); get(tt, topTv, 1); get(tt, topTv, 2);
     }
 
@@ -7659,7 +7669,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.665';
+    var VERSION = '10.666';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
