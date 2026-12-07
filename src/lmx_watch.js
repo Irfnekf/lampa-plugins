@@ -13,7 +13,7 @@
     'use strict';
     if (window.__lmxOnline) return;
     window.__lmxOnline = true;
-    var VERSION = '4.18';
+    var VERSION = '4.19';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Watch', description: 'Екран «Онлайн»: швидкий і розумний вибір джерела, українська озвучка, зручний список серій', author: 'Irfnekf' }; } catch (e) {}
     function safe(fn) { try { return fn(); } catch (e) { try { console.error('LMX Watch', e); } catch (x) {} } }
@@ -225,8 +225,8 @@
         '@media (max-width:760px){' + S + '.lmx-onl-prog__c{flex-basis:calc(50% - .45em)}' + S + '.lmx-onl-prog__c:nth-child(n+3){display:none}}' +
         S + '.lmx-onl-prog__c:nth-child(2){animation-delay:.15s}' + S + '.lmx-onl-prog__c:nth-child(3){animation-delay:.3s}' + S + '.lmx-onl-prog__c:nth-child(4){animation-delay:.45s}' + S + '.lmx-onl-prog__c:nth-child(5){animation-delay:.6s}' +
         S + '.lmx-onl-prog--end .lmx-onl-prog__g,' + S + '.lmx-onl-prog--end .lmx-onl-prog__b{display:none}' +
-        S + '.lmx-onl-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6em 1.3em;padding:.1em 0 .9em}' +
-        S + '.lmx-onl-g{display:inline-flex;align-items:center;gap:.4em}' +
+        S + '.lmx-onl-bar{display:flex;flex-wrap:wrap;align-items:center;padding:.1em 0 .3em}' + S + '.lmx-onl-bar > *{margin:0 1.3em .6em 0}' +
+        S + '.lmx-onl-g{display:inline-flex;align-items:center}' + S + '.lmx-onl-g > * + *{margin-left:.4em}' +
         S + '.lmx-onl-g__l{font-size:.72em;font-weight:700;letter-spacing:.08em;opacity:.7;text-transform:uppercase}' +
         S + '.lmx-onl-pill{display:inline-flex;align-items:center;justify-content:space-between;margin:0;padding:.5em 1.3em;min-width:8.5em;font-size:.95em}' +
         // «ОК» у випадаючому списку Lampa зараховує кнопці панелі під ним: анімація натискання, а за мить — анімація фокуса ще раз (кнопка «стрибає»).
@@ -248,10 +248,10 @@
         '.lmx-onl-hero__lg{position:relative;display:flex;align-items:flex-end;height:5.4em;margin-bottom:.45em}' +
         '.lmx-onl-hero__lg .lmx-onl-hero__t{position:absolute;left:0;bottom:0;margin:0}' +
         '.lmx-onl-hero__logo{display:block;flex:0 0 auto;max-width:48%;height:100%;width:auto;object-fit:contain;object-position:left bottom}' +
-        '.lmx-onl-hero__m{display:flex;align-items:center;gap:.9em;margin-top:.9em;font-weight:600}' +
+        '.lmx-onl-hero__m{display:flex;align-items:center;margin-top:.9em;font-weight:600}' + '.lmx-onl-hero__m > * + *{margin-left:.9em}' +
         '.lmx-onl-hero__q{padding:.08em .5em;border-radius:.4em;background:rgba(255,255,255,.22);font-size:.8em;font-weight:800}' +
         '.lmx-onl-hero__o{margin-top:.7em;max-width:62%;font-size:.95em;line-height:1.4;opacity:.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-        '.lmx-onl-hero__a{display:flex;flex-wrap:wrap;align-items:center;gap:.7em;margin-top:1.3em}' +
+        '.lmx-onl-hero__a{display:flex;flex-wrap:wrap;align-items:center;margin:1.3em 0 -.7em}' + '.lmx-onl-hero__a > *{margin:0 .7em .7em 0}' +
         '.lmx-onl-btn{display:inline-flex;align-items:center;padding:.65em 1.6em;border-radius:99em;background:rgba(255,255,255,.2);font-weight:700;font-size:.95em}' +
         '.lmx-onl-btn--main{background:#fff;color:#111}' +
         '.lmx-onl-btn.focus{box-shadow:0 0 0 .16em #fff;transform:scale(1.05)}' +
@@ -262,7 +262,7 @@
         '.lmx-onl-hero__bar i{display:block;height:100%;background:#fff}' +
         '@media (max-width:760px){.lmx-onl-hero{padding:1em 1.1em .9em;min-height:13em}.lmx-onl-hero__t{font-size:1.7em;max-width:90%}.lmx-onl-hero__o{max-width:100%}.lmx-onl-hero__logo{max-width:60%}}' +
         // Телефон: шапка й фільтри займали пів екрана, на серії лишалось 2–3 ряди. Стискаємо шапку, а фільтри ставимо в один рядок, що гортається вбік
-        '@media (max-width:760px){.lmx-onl-hero{min-height:9.5em;margin-bottom:.4em}.lmx-onl-hero__w{margin-top:.5em}' + S + '.lmx-onl-bar{flex-wrap:nowrap;overflow-x:auto;gap:.5em .8em;padding:.1em 0 .5em;-webkit-overflow-scrolling:touch;scrollbar-width:none}' + S + '.lmx-onl-bar::-webkit-scrollbar{display:none}' + S + '.lmx-onl-bar .lmx-onl-g{flex:0 0 auto}' + S + '.lmx-onl-bar .lmx-onl-g__l{display:none}}';
+        '@media (max-width:760px){.lmx-onl-hero{min-height:9.5em;margin-bottom:.4em}.lmx-onl-hero__w{margin-top:.5em}' + S + '.lmx-onl-bar{flex-wrap:nowrap;overflow-x:auto;padding:.1em 0 .5em;}' + S + '.lmx-onl-bar > *{margin:0 .8em 0 0}' + S + '.lmx-onl-bar{-webkit-overflow-scrolling:touch;scrollbar-width:none}' + S + '.lmx-onl-bar::-webkit-scrollbar{display:none}' + S + '.lmx-onl-bar .lmx-onl-g{flex:0 0 auto}' + S + '.lmx-onl-bar .lmx-onl-g__l{display:none}}';
     // Оформлення під тему, яку вибрано в LMX Pack (клас на body ставить LMX Pack: lmx-prem «Кіно», lmx-apple «Скло»; без нього — «Полегшена»)
     var THEME_CSS = (function () {
         var K = 'body.lmx-prem ' + '.explorer.lmx-onl ', G = 'body.lmx-apple ' + '.explorer.lmx-onl ';
@@ -575,13 +575,15 @@
     // Визначаємо підтримку й, якщо її нема, замінюємо gap на margin
     function flexGapOk() {
         try {
-            var d = document.createElement('div');
-            d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;left:-99px;top:0;visibility:hidden';
-            d.appendChild(document.createElement('div')); d.appendChild(document.createElement('div'));
-            document.body.appendChild(d);
-            var ok = d.scrollHeight === 1;
-            document.body.removeChild(d);
-            return ok;
+            // два блоки по 10px у рядку з проміжком 20px: де flex-gap працює, другий стоїть на ~30px правіше (з запасом на масштаб екрана)
+            var d = document.createElement('div'), c = 'display:block;flex:none;width:10px;height:10px;margin:0;padding:0;border:0';
+            d.style.cssText = 'display:flex;flex-direction:row;column-gap:20px;gap:20px;position:absolute;left:-999px;top:0;width:200px;visibility:hidden';
+            d.innerHTML = '<div style="' + c + '"></div><div style="' + c + '"></div>';
+            (document.body || document.documentElement).appendChild(d);
+            var a = d.children[0].getBoundingClientRect(), b = d.children[1].getBoundingClientRect();
+            d.parentNode.removeChild(d);
+            if (!a.width) return true;
+            return (b.left - a.left) / a.width > 2.5;
         } catch (e) { return true; }
     }
     var NOGAP_CSS = (function () {
@@ -606,6 +608,8 @@
     })();
     function addCss() {
         try { document.documentElement.classList.toggle('lmx-nogap', !flexGapOk()); } catch (e) {}
+        // на старті сторінка ще може не мати розмітки — перевіряємо ще раз, коли все намальовано
+        if (!addCss.re) { addCss.re = 1; setTimeout(function () { try { document.documentElement.classList.toggle('lmx-nogap', !flexGapOk()); } catch (e) {} }, 4000); }
         var st = document.getElementById('lmx-online-css');
         if (!st) { st = document.createElement('style'); st.id = 'lmx-online-css'; document.head.appendChild(st); }
         // екран «Торренти» отримує клас lmx-tor замість lmx-onl (щоб не вмикати онлайн-логіку: рідне меню «Фільтр», клавіші, автовибір),

@@ -3944,13 +3944,15 @@
     // Старі ТВ (Chromium до 84) не підтримують gap у flex: відступи між «Фільм 2026 Фантастика», зірочкою й рейтингом зникають
     function flexGapOk() {
         try {
-            var d = document.createElement('div');
-            d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;left:-99px;top:0;visibility:hidden';
-            d.innerHTML = '<div style="height:1px"></div><div style="height:1px"></div>';
+            // два блоки по 10px у рядку з проміжком 20px: де flex-gap працює, другий стоїть на ~30px правіше (з запасом на масштаб екрана)
+            var d = document.createElement('div'), c = 'display:block;flex:none;width:10px;height:10px;margin:0;padding:0;border:0';
+            d.style.cssText = 'display:flex;flex-direction:row;column-gap:20px;gap:20px;position:absolute;left:-999px;top:0;width:200px;visibility:hidden';
+            d.innerHTML = '<div style="' + c + '"></div><div style="' + c + '"></div>';
             document.body.appendChild(d);
-            var ok = d.scrollHeight === 3;
+            var a = d.children[0].getBoundingClientRect(), b = d.children[1].getBoundingClientRect();
             document.body.removeChild(d);
-            return ok;
+            if (!a.width) return true;
+            return (b.left - a.left) / a.width > 2.5;
         } catch (e) { return true; }
     }
     function nogapCss() {
@@ -7672,7 +7674,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.671';
+    var VERSION = '10.672';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
