@@ -1011,8 +1011,52 @@
             if (strict && !skipText && !(c.overview && String(c.overview).trim())) return false;
             // реслінг-шоу (WWE Raw, NXT, SmackDown) в TMDB позначені як «бойовик» і заповнювали тренди й бойовики платформ
             if (/^(WWE|AEW)\b|\bNXT\b|SmackDown/i.test((c.original_name || '') + ' ' + (c.name || ''))) return false;
+            if (c.original_name === 'Raw') return false;   // WWE Raw у TMDB записаний просто як «Raw»
             return true;
         });
+    }
+
+    // Каталоги платформ (HBO, Netflix…): лише те, що має український опис і назву. TMDB віддає сюди й місцеві тайтли інших країн
+    // («ちるらん», «Wśród nocnej ciszy», «Evil Lives Here»). Латинська назва лишається тільки у справді відомих (від 300 оцінок)
+    function platOk(m, titleOnly) {
+        if (!m) return false;
+        var t = String(m.title || m.name || '');
+        if (!/[\u0400-\u04FF]/.test(t) && /[^\s\d\W]|[^\x00-\x7F]/.test(t) && (m.vote_count || 0) < 300) return false;
+        return titleOnly || hasUaText(m);
+    }
+    function platClean(list, titleOnly) { return (list || []).filter(function (m) { return platOk(m, titleOnly); }); }
+    // адреси рядів платформ → додаткові запити за власними каналами платформи (щоб «Ще» показувало те саме, що й ряд)
+    var platUrls = {};
+    // «Ще» платформ: чистимо кожну сторінку TMDB і добираємо наступні, поки не набереться екран (інакше після чистки лишалось би 3–5 карток)
+    var platMore = {};
+    function platList(orig, self, params, ok, fail) {
+        var url = params.url, pg = params.page || 1, alts = platUrls[url] || [], st;
+        if (pg <= 1 || !platMore[url]) platMore[url] = { src: pg - 1, tot: 1e9, seen: {}, buf: [] };
+        st = platMore[url];
+        var asked = 0;
+        function one(u, n, cb, bad) { var q = {}, k; for (k in params) q[k] = params[k]; q.url = u; q.page = n; orig.call(self, q, cb, bad); }
+        function add(res) { platClean(cleanResults(res, true)).forEach(function (m) { if (m.poster_path && !JP_RX.test(m.title || m.name || '') && !st.seen[m.id]) { st.seen[m.id] = 1; st.buf.push(m); } }); }
+        function out(j) {
+            var o = {}, k; for (k in j) o[k] = j[k];
+            o.results = st.buf.splice(0, 20); o.page = pg; o.total_pages = o.results.length ? Math.max(pg, st.tot) : pg;
+            ok(o);
+        }
+        function next(last) {
+            if (st.buf.length >= 20 || st.src >= st.tot || asked >= 8) return out(last || {});
+            asked++;
+            one(url, st.src + 1, function (j) {
+                st.src++; st.tot = (j && j.total_pages) || st.src;
+                var res = (j && j.results) || [];
+                if (st.src > 1 || !alts.length) { add(res); return next(j); }
+                var left = alts.length;
+                alts.forEach(function (a) { function fin(j2) { res = res.concat((j2 && j2.results) || []); if (--left) return; add(platSort(res, url)); next(j); } one(a, 1, fin, function () { fin(); }); });
+            }, function (e) { if (last) out(last); else fail && fail(e); });
+        }
+        next();
+    }
+    function platSort(list, url) {
+        var byd = /sort_by=(first_air_date|primary_release_date)\.desc/.test(url);
+        return list.slice().sort(function (a, b) { return byd ? String(b.first_air_date || b.release_date || '').localeCompare(String(a.first_air_date || a.release_date || '')) : (b.popularity || 0) - (a.popularity || 0); });
     }
 
     // ===== Сторінки стрімінгів: як окремий «сайт» сервісу з десятком підбірок =====
@@ -1060,6 +1104,9 @@
         );
         return { mf: P, tf: TF, extra: rows };
     }
+    // власні канали HBO в TMDB: HBO, HBO Max (два записи), Max
+    var HBO_NET = 'with_networks=49' + PIPE + '3186' + PIPE + '6783' + PIPE + '8304';
+    var NO_TALK = '&without_genres=10762' + PIPE + '10767' + PIPE + '10763' + PIPE + '10764&without_keywords=210024';
     var SVC = {
         // Українське: фільми й серіали, зняті в Україні (за країною виробництва)
         ua: { mf: 'with_origin_country=UA', tf: 'with_origin_country=UA', extra: [
@@ -1079,7 +1126,7 @@
         ] },
         // Західні платформи: каталог «що реально є на платформі» (провайдер TMDB) + власні оригінали й студії окремими рядами
         hbo: provSvc(1899, [
-            { t: 'Max Originals', k: 'tv', q: prov(1899) + '&with_networks=49' + PIPE + '3186&sort_by=popularity.desc' },
+            { t: 'Max Originals', k: 'tv', q: HBO_NET + NO_TALK + '&sort_by=popularity.desc&vote_count.gte=15' },
             { t: 'Блокбастери Warner Bros.', k: 'movie', q: prov(1899) + '&with_companies=174&sort_by=revenue.desc&vote_count.gte=1000' },
             { t: 'Всесвіт DC', k: 'movie', q: prov(1899) + '&with_companies=174&with_keywords=9715&sort_by=release_date.desc&release_date.lte={today}' },
             { t: 'Преміальні драми HBO', k: 'tv', q: prov(1899) + '&with_networks=49&with_genres=18&without_genres=10765&sort_by=popularity.desc' }
@@ -1171,6 +1218,10 @@
     SVC.paramount.soon = { tf: 'with_networks=4330', mf: 'with_companies=4' };
     SVC.amc.soon = { tf: 'with_networks=174' };
     SVC.sky.soon = {};
+    // Власні прем'єри: TMDB дізнається, що серіал «є на платформі», лише за дні чи тижні після прем'єри (новий «Гаррі Поттер» у день виходу
+    // мав дані тільки для двох країн), тому серіали власних каналів додаємо окремим запитом
+    SVC.hbo.nets = HBO_NET;
+    ['netflix', 'apple', 'amazon', 'disney', 'paramount', 'hulu'].forEach(function (k) { SVC[k].nets = SVC[k].soon.tf; });
     // поточний аніме-сезон: зима (січ–бер), весна (кві–чер), літо (лип–вер), осінь (жов–гру)
     function animeSeason(shift) {
         var d = new Date(), y = d.getFullYear(), q = Math.floor(d.getMonth() / 3) + (shift || 0);
@@ -1247,6 +1298,9 @@
                 e.alts = (e.k === 'tv' ? ['with_original_language=uk', 'with_networks=' + UA_NET.join(PIPE), 'with_companies=22436'] : ['with_original_language=uk', 'with_companies=22436']).map(function (a) { return a + rest; });
             });
         }
+        if (c.nets) out.forEach(function (e) {
+            if ((e.t === 'Нові серіали' || e.t === 'Популярні серіали') && e.q.indexOf(c.tf) === 0) e.alts = [c.nets + NO_TALK + e.q.slice(c.tf.length)];
+        });
         var mapped = out.map(function (e) {
             return { alts: (e.alts || []).map(function (a) { return (e.search ? 'search/' : 'discover/') + e.k + '?' + a.replace('{today}', today); }).concat(e.alt2 ? [e.alt2.replace('{today}', today)] : []), title: e.t, url: (e.search ? 'search/' : 'discover/') + e.k + '?' + e.q.replace('{today}', today), kind: e.k, f: e.f, min: e.min, mix: e.mix };
         });
@@ -1290,11 +1344,12 @@
     // реаліті, ток-шоу й новини («Холостяк», «Фабрика зірок») — не кіно й не серіали, у «Українському» їх не показуємо
     function uaShow(m) { var g = m.genre_ids || []; return g.indexOf(10764) >= 0 || g.indexOf(10767) >= 0 || g.indexOf(10763) >= 0; }
     function svcHeroList(key, done) {
-        var c = SVC[key], left = 6, recMv = [], recTv = [], topMv = [], topTv = [], t0 = dayStr(0);
+        var c = SVC[key], left = c.nets ? 7 : 6, recMv = [], recTv = [], topMv = [], topTv = [], t0 = dayStr(0);
         function uaOk(m) {
             var ov = String(m.overview || '');
             if (key === 'ua' && m && (m.original_language !== 'uk' || uaShow(m))) return false;   // «Українське» — лише українською мовою
             if (!(m && m.backdrop_path && m.poster_path && ov.length >= 30 && /[іїєґІЇЄҐ]/.test(ov))) return false;
+            if (key !== 'ua' && !platOk(m)) return false;
             // у каруселі платформ — без дитячого («Щенячий патруль», «Юні титани»), реаліті й реслінгу (WWE Raw/NXT забивали Netflix),
             // ток-шоу й новин, і без аніме (для нього окремий каталог)
             var g = m.genre_ids || [];
@@ -1336,6 +1391,7 @@
         var tm = 'discover/movie?' + mf + (ua ? '' : '&primary_release_date.gte=' + dayStr(-1100)) + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 20 : 100);
         var tt = 'discover/tv?' + tf + (ua ? '' : '&first_air_date.gte=' + dayStr(-2200) + '&air_date.gte=' + dayStr(-365)) + '&sort_by=popularity.desc&vote_count.gte=' + (ua ? 10 : 50);
         get(rm, recMv, 1); get(rt, recTv, 1); get(tm, topMv, 1); get(tm, topMv, 2); get(tt, topTv, 1); get(tt, topTv, 2);
+        if (c.nets) get('discover/tv?' + c.nets + NO_TALK + '&first_air_date.gte=' + dayStr(-2200) + '&air_date.gte=' + dayStr(-60) + '&air_date.lte=' + t0 + '&sort_by=popularity.desc&vote_count.gte=10', recTv, 1);
     }
 
     // Афіша аніме: найпопулярніше з тих, що виходять просто зараз, плюс до 4 «скоро» (серіали й фільми): 12 слайдів
@@ -1619,6 +1675,7 @@
                 { url: ownMv(wide(cats[0].url)), page: 1, kind: 'movie' }, { url: ownMv(wide(cats[0].url)), page: 2, kind: 'movie' },
                 { url: tvU, page: 1, kind: 'tv' }, { url: tvU, page: 2, kind: 'tv' }
             ];
+            (cats[1].alts || []).forEach(function (u) { if (!OWN[key]) fresh.push({ url: u, page: 1, kind: 'tv' }); });
             var filler = [
                 { url: ownMv(wide(cats[2].url)), page: 1, kind: 'movie' }, { url: ownTv(cats[3].url), page: 1, kind: 'tv' }
             ];
@@ -1629,6 +1686,7 @@
                     tgetFb(t.url, { page: t.page }, function (j, u) {
                         if (t.kind === 'tv' && !moreUrl && !empty(j)) moreUrl = u;
                         out[i] = cleanResults(j && j.results, false).filter(function (c) { return c.poster_path; }).map(function (c) { c.media_type = t.kind; return c; });
+                        if (/with_watch_providers=/.test(SVC[key].mf || '')) out[i] = platClean(out[i]);
                         if (--left === 0) done(out);
                     }, function () { out[i] = []; if (--left === 0) done(out); });
                 });
@@ -1663,6 +1721,7 @@
                 var hs = homeSeen(), dup = function (c) { return hs[typeOf(c) + c.id]; };
                 list = list.filter(function (c) { return !dup(c); }).concat(list.filter(dup));
                 list.slice(0, 8).forEach(function (c) { hs[typeOf(c) + c.id] = 1; });
+                if (/with_watch_providers=/.test(SVC[key].mf || '')) platUrls[moreUrl || cats[1].url] = cats[1].alts || [];
                 call({ title: row.title, results: list, url: moreUrl || cats[1].url, source: 'tmdb', page: 1, more: true, total_pages: 2 });
             }
         };
@@ -1679,6 +1738,7 @@
                 var self = this, id = object.service_id;
                 this.activity.loader(true);
                 var cats = id === 'mood' ? moodCats() : id === 'wait' ? waitCats() : svcCats(id), isAn = !!(SVC[id] && SVC[id].hero), heroL = null, heroDone = false;
+                var isPlat = !!SVC[id] && /with_watch_providers=/.test(SVC[id].mf || '');
                 var svcName = (SERVICES.filter(function (x) { return x[0] === id; })[0] || [])[1] || '';
                 var heroTitle = isAn ? (id === 'dorama' ? 'Дорами' : 'Аніме') + ': у тренді' : svcName + ': у тренді';
                 var cache = svcCache[id];
@@ -1692,6 +1752,7 @@
                 function rowData(i) {
                     // «Ще» є в кожного ряду з адресою (раніше — лише коли після фільтрів лишалось ≥18 карток, тож у багатьох рядів кнопки не було)
                     var mt = meta[i], url = mt ? mt.url : (cats[i].url2 || cats[i].url), more = !!url && !cats[i].newep && !cats[i].mix && !cats[i].fn;
+                    if (isPlat && url && url.indexOf('search/') !== 0) platUrls[url] = cats[i].alts || [];
                     // аніме: ті самі хіти («Переродження», «Реінкарнація безробітного») в «Бойовику», «Фантастиці» й «Середньовіччі» поспіль —
                     // що вже є на початку вищих рядів, переносимо в кінець ряду (ряд не порожніє, але починається з іншого)
                     var list = res[i];
@@ -1750,6 +1811,7 @@
                             tgetFb(qx, { page: pg }, function (j, u) {
                                 if (!empty(j) && ui === 0) cats[i].url2 = u;
                                 got[gi] = cleanResults(j && j.results, !!cats[i].f || relaxed).filter(function (x) { return x.poster_path && (!cats[i].f || cats[i].f(x)) && (id !== 'ua' || (x.original_language === 'uk' && !uaShow(x))); });   // «Українське» — лише українською мовою і без реаліті/ток-шоу
+                                if (isPlat && !relaxed && cats[i].url.indexOf('search/') !== 0) got[gi] = platClean(got[gi], !!cats[i].f);
                                 if (cats[i].mix) got[gi].forEach(function (x) { if (!x.media_type) x.media_type = /^discover\/tv|^search\/tv/.test(qx) ? 'tv' : 'movie'; });
                                 end();
                             }, function () { errs++; if (++tries < 2) return setTimeout(go, 600); got[gi] = []; end(); });
@@ -2463,6 +2525,7 @@
                     okK(j);
                 }, fail);
             }
+            if (params && typeof params.url === 'string' && (platUrls[params.url] || PROV_RX.test(params.url))) return platList(orig, this, params, ok, fail);
             return orig.apply(this, arguments);
         };
     }
@@ -7674,7 +7737,7 @@
     // ===== Запуск =====
     // Перехоплення ставимо одразу при завантаженні, щоб побачити ряди, які додадуться пізніше
     // Версію лише запам'ятовуємо. Порядок і видимість рядів користувача при оновленні НЕ скидаємо
-    var VERSION = '10.672';
+    var VERSION = '10.673';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX Pack', description: 'Головна, картки, сторінка тайтлу та оформлення Lampa в одному плагіні', author: 'Irfnekf' }; } catch (e) {}
     safe(function () {
