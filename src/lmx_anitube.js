@@ -11,7 +11,7 @@
     'use strict';
     if (window.__lmxAnitube4) return;
     window.__lmxAnitube4 = true;
-    var VERSION = '5.60';
+    var VERSION = '5.61';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
     try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX UA', description: 'Українська озвучка: Anitube, AnimeON, Mikai, Unimay (аніме) та Eneyida, UAFlix (фільми й серіали), BambooUA (дорами)', author: 'Irfnekf' }; } catch (e) {}
 
@@ -336,6 +336,8 @@
 
     // ── Makhno: відкритий каталог Ashdi (LME) — за IMDb/TMDB ID віддає плеєр Ashdi; питає сам пристрій, без нашого сервера ──
     var mkCache = {};
+    // Сервер Makhno відповідає помилкою 5xx — на 3 години прибираємо його зі списку джерел, далі пробуємо знову; запрацює — повернеться сам
+    function mkDown() { try { return Date.now() - (parseInt(Lampa.Storage.get('lmx_makhno_dn', '0'), 10) || 0) < 3 * 3600000; } catch (e) { return false; } }
     function mkFind(url, done) {
         var imdb = qget(url, 'imdb_id'), id = qget(url, 'id'), src = qget(url, 'source') || 'tmdb', serial = qget(url, 'serial') === '1';
         var qs = [];
@@ -344,10 +346,10 @@
         if (!qs.length) return done(null);
         var key = qs.join('|');
         if (key in mkCache) return done(mkCache[key]);
-        var i = 0, reached = false;
+        var i = 0, reached = false, err5 = false;
         (function next() {
             // жодна відповідь не дійшла (мережа) — не запам'ятовуємо «немає» і кажемо «невідомо»
-            if (i >= qs.length) { if (!reached) return done(null, 'blocked'); mkCache[key] = null; return done(null); }
+            if (i >= qs.length) { if (!reached) { if (err5) { try { Lampa.Storage.set('lmx_makhno_dn', String(Date.now())); } catch (e) {} } return done(null, 'blocked'); } mkCache[key] = null; return done(null); }
             fetchTextNc('https://wh.lme.isroot.in/?' + qs[i++], function (t) {
                 reached = true;
                 var j = null; try { j = JSON.parse(t); } catch (e) {}
@@ -356,7 +358,7 @@
                 if (!u) return next();
                 if (Object.keys(mkCache).length > 40) mkCache = {};
                 mkCache[key] = u; done(u);
-            }, next);
+            }, function (a) { if (a && a.status >= 500) err5 = true; next(); });
         })();
     }
 
@@ -1606,7 +1608,7 @@
                 var mv = object.movie || {}, anime = mv.original_language === 'ja' && (mv.genres || []).some(function (g) { return g && g.id === 16; });
                 if (Array.isArray(json) && json.length && !anime && !json.some(function (j) { return j && j.balanser === 'kinoukr'; }))
                   json.push({ name: 'KinoUkr', url: host() + '/lite/kinoukr', balanser: 'kinoukr', show: true });
-                if (Array.isArray(json) && json.length && !json.some(function (j) { return j && j.balanser === 'makhno'; }) && (/^tt\d+$/.test(String(mv.imdb_id || '')) || /^(tmdb|cub)$/.test(String(mv.source || 'tmdb'))))
+                if (Array.isArray(json) && json.length && !mkDown() && !json.some(function (j) { return j && j.balanser === 'makhno'; }) && (/^tt\d+$/.test(String(mv.imdb_id || '')) || /^(tmdb|cub)$/.test(String(mv.source || 'tmdb'))))
                   json.push({ name: 'Makhno', url: host() + '/lite/makhno', balanser: 'makhno', show: true });
                 var ph = Array.isArray(json) && json.filter(function (j) { return j && /\/lite\/phantom\b/.test(String(j.url || '')); })[0];
                 // сервер Oracle не відповідає — його джерела не показуємо (Watch не чекатиме на них), решта працює як завжди

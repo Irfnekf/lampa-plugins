@@ -369,13 +369,14 @@ async function atSearch(q, ctx) {
   const body = new URLSearchParams({ do: 'search', subaction: 'search', search_start: '1', full_search: '0', result_from: '1', story: q }).toString();
   const html = await atFetch(AT_BASE + '/index.php?do=search', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 1800, ctx);
   const out = [];
-  html.split(/<article\b/i).slice(1).forEach((chunk) => {
-    const a = chunk.match(/<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+  // грудень 2026: Anitube змінив сторінку пошуку — картки тепер <div class="box as-box"> з назвою в .title2 (стару розмітку <article> теж розуміємо)
+  html.split(/<article\b|<div class="box as-box"/i).slice(1).forEach((chunk) => {
+    const a = chunk.match(/<(?:h2|div class="title2")[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!a) return;
     const href = a[1].indexOf('http') === 0 ? a[1] : AT_BASE + a[1];
     if (!/anitube\.in\.ua\/\d+-/.test(href)) return;
     const title = atDecode(a[2].replace(/<[^>]+>/g, ''));
-    const y = chunk.match(/Рік випуску[^:]*:[\s\S]{0,300}?(\d{4})/i);
+    const y = chunk.match(/Рік (?:випуску|виходу)[^:]*:[\s\S]{0,300}?(\d{4})/i);
     const kind = (chunk.match(/class="(ukr|sub|dubsub)"/i) || [])[1] || '';
     out.push({ href, title, year: y ? parseInt(y[1], 10) : 0, kind });
   });
