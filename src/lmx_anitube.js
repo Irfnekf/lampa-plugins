@@ -1,6 +1,6 @@
 /*
  * LMX UA (файл lmx_anitube.js) — кнопка «LMX UA» на сторінці фільму чи серіалу: українська озвучка з кількох сайтів
- *  • Аніме: Anitube, AnimeON, Mikai, Unimay (FanVoxUA, Рідний Голос та ін.); фільми й серіали: Eneyida, UAFlix; дорами: BambooUA
+ *  • Аніме: AnimeON, Mikai, Unimay (FanVoxUA, Рідний Голос та ін.); фільми й серіали: Eneyida, UAFlix; дорами: BambooUA
  *  • Самостійний плагін: власний стандартний екран «Онлайн» з вибором джерела (його оформлює й автопідбором керує LMX Watch)
  *  • Пошук, сезони, озвучки й серії віддає LMX Worker; сайти й плеєри, що не пускають сервери чи працюють лише для України (Eneyida, HDVB UA, Ashdi, Tortuga), відкриває сам пристрій
  *
@@ -13,7 +13,7 @@
     window.__lmxAnitube4 = true;
     var VERSION = '5.61';
     // Назва в списку розширень Lampa (інакше там «Без назви»)
-    try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX UA', description: 'Українська озвучка: Anitube, AnimeON, Mikai, Unimay (аніме) та Eneyida, UAFlix (фільми й серіали), BambooUA (дорами)', author: 'Irfnekf' }; } catch (e) {}
+    try { if (window.Lampa && Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: String(VERSION), name: 'LMX UA', description: 'Українська озвучка: AnimeON, Mikai, Unimay (аніме) та Eneyida, UAFlix (фільми й серіали), BambooUA (дорами)', author: 'Irfnekf' }; } catch (e) {}
 
     var DEFAULT_HOST = 'https://lmx-sync.vladshkaraputa07.workers.dev';
     var COMP = 'lmx_anitube_online';
@@ -972,7 +972,7 @@
         var S = Lampa.SettingsApi;
         if (!S || !S.addComponent) return;
         S.addComponent({ component: 'lmx_anitube', name: 'LMX UA', icon: ICON });
-        S.addParam({ component: 'lmx_anitube', param: { name: 'lmx_anitube_v', type: 'title', default: '' }, field: { name: 'LMX UA v' + VERSION + ' · Anitube, AnimeON, Mikai, Unimay, Eneyida, UAFlix, BambooUA' } });
+        S.addParam({ component: 'lmx_anitube', param: { name: 'lmx_anitube_v', type: 'title', default: '' }, field: { name: 'LMX UA v' + VERSION + ' · AnimeON, Mikai, Unimay, Eneyida, UAFlix, BambooUA' } });
         // Filmix: власний акаунт кожного користувача, прив'язується тут (код на filmix.my/consoles)
         S.addParam({ component: 'lmx_anitube', param: { name: 'lmx_fx_bind', type: 'button' }, field: { name: 'Filmix: прив’язати акаунт', description: (function () { var a = fxAcc(); return a ? 'Прив’язано: ' + (a.login || 'акаунт') + (a.pro ? ' · Premium' : '') + '. Натисніть, щоб прив’язати інший' : 'Ваш акаунт Filmix (Premium — до 4K). Після прив’язки Filmix з’явиться в джерелах'; })() }, onChange: function () { fxBind(); } });
         S.addParam({ component: 'lmx_anitube', param: { name: 'lmx_fx_unbind', type: 'button' }, field: { name: 'Filmix: відв’язати', description: 'Прибрати акаунт Filmix з цього пристрою' }, onChange: function () { Lampa.Storage.set('lmx_fx_acc', ''); try { Lampa.Noty.show('Filmix відв’язано'); } catch (e) {} } });
@@ -1472,7 +1472,8 @@
       // міст для LMX Watch: повна адреса будь-якого джерела цього тайтла (свій хост і токен), щоб фоново порівняти джерела, як у lampaua
       window.__lmxUaBridge = { t: Date.now(), urlFor: function (k) { var x = sources[k]; return x && x.url ? account(comp.requestParams(x.url)) : ''; }, fix: function (u) { return account(u); }, resolve: function (u, cb) { resolveUrl(u, cb); } };
       return new Promise(function (resolve, reject) {
-        json = json.filter(function (j) { return !noRch(j); });
+        // Anitube з кінця грудня 2026 віддає пошук і серії лише власним сторінкам — джерело порожнє, тож не показуємо (аніме є в AnimeON, Mikai, Eneyida)
+        json = json.filter(function (j) { return !noRch(j) && !(j && j.balanser === 'anitube'); });
         json.forEach(function (j) {
           var name = balanserName(j);
           sources[name] = {
